@@ -41,6 +41,27 @@ export function useDeadTheme(dead: boolean) {
   }, [dead]);
 }
 
+/**
+ * Whether the Gossip has silenced you for the day ahead: from dawn until the
+ * day's vote is in. (The mark itself is public, so showing it gives nothing away.)
+ */
+export function silencedToday(view: PlayerView): boolean {
+  if (!view.you.alive || !view.silencedIds.includes(view.you.id)) return false;
+  if (view.phase === "announce") return view.announcement?.kind === "dawn" && view.announcement.next === "day";
+  return view.phase === "dayDiscussion" || view.phase === "dayVote";
+}
+
+/** Drain the page to a cold grey while you're silenced, so you can't miss it. */
+export function useSilencedTheme(silenced: boolean) {
+  useEffect(() => {
+    if (silenced) document.body.dataset.silenced = "true";
+    else delete document.body.dataset.silenced;
+    return () => {
+      delete document.body.dataset.silenced;
+    };
+  }, [silenced]);
+}
+
 /** Which night or day it is, and whether the table may talk. */
 export function timeLabel(time: "day" | "night", round: number): string {
   if (time === "night") return `🌙 ${round > 0 ? `Night ${round}` : "Before nightfall"} · no talking`;
@@ -48,9 +69,9 @@ export function timeLabel(time: "day" | "night", round: number): string {
 }
 
 /** The screen's header line. One line instead of a badge plus a separate title. */
-export function TimeBadge({ phase, round }: { phase: Phase; round: number }) {
+export function TimeBadge({ phase, round, silenced = false }: { phase: Phase; round: number; silenced?: boolean }) {
   const time = timeOfDay(phase);
-  return time ? <div className="time-badge">{timeLabel(time, round)}</div> : null;
+  return time ? <div className="time-badge">{silenced ? `☀️ Day ${round} · not a word from you` : timeLabel(time, round)}</div> : null;
 }
 
 /** Log entries that belong to a day's vote (as opposed to a night). */

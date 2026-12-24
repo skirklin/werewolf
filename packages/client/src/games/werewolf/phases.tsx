@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ROLES, MAX_CHAT_TEXT, wonGame, type PlayerView, type WerewolfAction, type PublicPlayer } from "@party/werewolf";
-import { PlayerChip, roleEmoji, RolesInPlay, TownNews, nameOf, hostName, packNames } from "./ui.js";
+import { PlayerChip, roleEmoji, RolesInPlay, TownNews, nameOf, hostName, packNames, silencedToday } from "./ui.js";
 
 export type Send = (msg: WerewolfAction) => void;
 
@@ -463,8 +463,9 @@ export function AnnouncementScreen({
         ))}
       </div>
       {/* Everyone alive gets a private line at dawn, news or not, so nobody's
-          screen is visibly different from their neighbour's. */}
-      {privateNews && view.you.alive && <NoticeCard view={view} always={a.kind === "dawn"} />}
+          screen is visibly different from their neighbour's. The exception is
+          a silenced player: that's public, and "nothing changed" would be wrong. */}
+      {privateNews && view.you.alive && <NoticeCard view={view} always={a.kind === "dawn" && !silencedToday(view)} />}
       <div className={`card tight center announce-next ${a.next === "gameOver" ? "over" : ""}`}>
         <b>{next.line}</b>
       </div>
@@ -529,7 +530,8 @@ export function DayBoard({
     <div className="stack">
       <TownNews log={view.log} voteHistory={view.voteHistory} round={view.round} players={view.players} />
       <NoticeCard view={view} />
-      <ColdShoulderNote view={view} />
+      {/* If it's you, the strip at the top of the page says so. */}
+      {!silencedToday(view) && <ColdShoulderNote view={view} />}
       <InspectHistory view={view} />
       <DetectionHistory view={view} />
       {view.config.chat !== false && <ChatPanel view={view} send={send} />}
@@ -610,7 +612,9 @@ export function ChatPanel({ view, send }: { view: PlayerView; send: Send }) {
           ))
         )}
       </div>
-      {view.you.alive ? (
+      {silencedToday(view) ? (
+        <p className="muted small center">🤐 You're silenced today. You can read along, but not talk.</p>
+      ) : view.you.alive ? (
         <div className="spread" style={{ gap: 8 }}>
           <input
             value={draft}

@@ -362,6 +362,31 @@ body[data-dead="true"][data-time] button.primary { color: #fff; }
   background: #b3122a; color: #fff; font-weight: 800;
 }
 
+/* Silenced by the Gossip: the color drains out of the day, so it can't be
+ * mistaken for a normal turn to talk (or for the red of the dead). */
+body[data-silenced="true"][data-time] {
+  --bg: #2b3138;
+  --bg-2: #343b44;
+  --panel: #3b434d;
+  --panel-2: #485260;
+  --line: #66727f;
+  --text: #eef2f6;
+  --muted: #b4bfca;
+  --accent: #8fa3b8;
+  --accent-2: #b9c8d6;
+  color-scheme: dark;
+}
+body[data-silenced="true"][data-time]::before {
+  background: radial-gradient(120% 80% at 50% -10%, #5b6875 0%, var(--bg) 65%);
+}
+.silenced-strip {
+  align-self: stretch; text-align: center;
+  padding: 14px; border-radius: 12px;
+  background: #e8eef4; color: #1d242c;
+}
+.silenced-strip .big { font-size: 2.6rem; line-height: 1.1; }
+.silenced-strip b { font-size: 1.4rem; }
+
 .time-badge {
   align-self: center;
   display: inline-flex; align-items: center; gap: 8px;
