@@ -6,6 +6,12 @@ import { useState } from "react";
  */
 const CHANGELOG: { date: string; changes: string[] }[] = [
   {
+    date: "2026-12-24",
+    changes: [
+      "🤐 If the Gossip silences you, your whole screen turns a cold grey from dawn until the vote is over, so you can't miss it.",
+    ],
+  },
+  {
     date: "2026-10-25",
     changes: [
       "💀 Once you're dead, your screen turns red and there's nothing left to tap.",

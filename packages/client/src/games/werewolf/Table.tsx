@@ -1,6 +1,6 @@
 import type { PlayerView, WerewolfAction } from "@party/werewolf";
 import type { TableProps } from "../../shell/game.js";
-import { RoleCard, RolesInPlay, TimeBadge, TownNews, useTimeTheme, useDeadTheme, nameOf } from "./ui.js";
+import { RoleCard, RolesInPlay, TimeBadge, TownNews, useTimeTheme, useDeadTheme, useSilencedTheme, silencedToday, nameOf } from "./ui.js";
 import {
   NightAction, NightResult, IdleNight, AnnouncementScreen, DayBoard, VoteAction, VoteOrder, InspectHistory,
   DetectionHistory, ChatPanel, GameOver, PlayerList, type Send,
@@ -11,10 +11,19 @@ export function WerewolfTable({ view, act, playAgain, onExit }: TableProps<Playe
   useTimeTheme(view.phase);
   const out = !view.you.alive && view.phase !== "gameOver";
   useDeadTheme(out);
+  const silenced = silencedToday(view);
+  useSilencedTheme(silenced);
   return (
     <>
       {out && <div className="dead-strip">💀 You're dead</div>}
-      <TimeBadge phase={view.phase} round={view.round} />
+      {silenced && (
+        <div className="silenced-strip" role="status">
+          <div className="big">🤐</div>
+          <b>You're silenced today</b>
+          <div>The Gossip spread a rumor about you. No talking and no vote today.</div>
+        </div>
+      )}
+      <TimeBadge phase={view.phase} round={view.round} silenced={silenced} />
       {renderPhase(view, act, playAgain, onExit)}
       <HostRecovery view={view} send={act} />
       <Redeal view={view} send={act} />
@@ -74,13 +83,6 @@ function renderPhase(view: PlayerView, send: Send, playAgain: () => void, onExit
 
     case "dayVote":
       if (dead) return <Spectator view={view} send={send} label="🗳️ The town is voting." />;
-      if (view.silencedIds.includes(view.you.id))
-        return (
-          <div className="stack">
-            <div className="card tight small">🤫 You&apos;re getting the cold shoulder today: no vote for you. Sit tight and look innocent.</div>
-            <VoteAction view={view} send={send} />
-          </div>
-        );
       return <VoteAction view={view} send={send} />;
 
     case "announce":
