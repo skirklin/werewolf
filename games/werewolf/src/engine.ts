@@ -909,7 +909,9 @@ interface RoleState {
 }
 
 /**
- * Apply every Troublemaker swap for which both targets are still alive. All
+ * Apply every Troublemaker swap for which both targets are still alive and
+ * neither is on the wolves' side: a wolf swapped out would join the village
+ * knowing the whole pack. Fizzles are silent, and the swap is spent anyway. All
  * per-player role state (potions, spent flags) travels with the role, so a
  * player swapped into a role inherits its state and the ex-holder loses it.
  */
@@ -922,6 +924,7 @@ function applySwaps(players: Player[], roleState: RoleState, steps: NightStep[])
       const a = next.find((p) => p.id === sub.a);
       const b = next.find((p) => p.id === sub.b);
       if (!a?.alive || !b?.alive) continue;
+      if ([a, b].some((p) => p.roleId && onWolfTeam(p.roleId))) continue;
       const roleA = a.roleId;
       next = next.map((p) =>
         p.id === sub.a ? { ...p, roleId: b.roleId } : p.id === sub.b ? { ...p, roleId: roleA } : p
