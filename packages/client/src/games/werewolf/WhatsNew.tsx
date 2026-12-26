@@ -8,6 +8,7 @@ const CHANGELOG: { date: string; changes: string[] }[] = [
   {
     date: "2026-12-26",
     changes: [
+      "🌕 New: the Lycan. A werewolf who wants nothing to do with it: they side with the village, but every power that looks into them finds a werewolf.",
       "👯 New option for the host: allow two of the same role. Two Seers, two Hunters, even two Drunks. It starts switched off.",
       "🌅 The day starts by itself. Once everyone has finished the night, the morning's news is on every screen, with nothing to tap.",
       "⚡ Your screen flashes when it's your turn to vote, and Android phones buzz too. When night falls it happens to every living player, so it gives nothing away.",

@@ -109,11 +109,17 @@ export interface RoleDef {
   drunkMimicable?: boolean;
   /**
    * Whether this role counts as a werewolf for win math (parity / village win)
-   * and the Aura Seer's read. Defaults to `team === "werewolf"`. A Henchman is
+   * and the Aura Seer's read (but see `readsAsWolf`). Defaults to `team === "werewolf"`. A Henchman is
    * on the werewolf team (wins with them, knows them) but sets this false — the
    * village still wins once the real wolves are gone.
    */
   countsAsWolf?: boolean;
+  /**
+   * Every power that investigates this player finds a Werewolf, though they
+   * aren't one for team, pack or win math (the Lycan). Only what a power reads:
+   * a role revealed to the whole table is still the true one.
+   */
+  readsAsWolf?: boolean;
 }
 
 export type Phase =

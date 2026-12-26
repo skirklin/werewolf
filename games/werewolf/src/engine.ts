@@ -12,7 +12,7 @@ import type {
   AnnouncementEvent,
   Notice,
 } from "./types.js";
-import { getRole, mimicableRoleIds, isWolf, onWolfTeam } from "./roles.js";
+import { getRole, mimicableRoleIds, isWolf, onWolfTeam, apparentRole } from "./roles.js";
 import { dealRoles, maxWolfTeam, possibleRoles } from "./setup.js";
 import { makeRng, shuffle, pick, nextSeed } from "@party/core";
 import { GameError } from "@party/core";
@@ -462,7 +462,7 @@ function nightChoice(state: GameState, actorId: PlayerId, targetId: PlayerId): G
   assert(validNightTargets(state, actorId).some((t) => t.id === targetId), "You can't pick them tonight.");
   if (step.kind === "inspect") {
     const format = getRole(step.roleId).night!.reveal ?? "exactRole";
-    const roleId = playerById(state, targetId)!.roleId!;
+    const roleId = apparentRole(playerById(state, targetId)!.roleId!);
     const reveal = isPowerless(state, actorId)
       ? fabricatedInspect(state.seed, state.round, targetId, format)
       : format === "exactRole"
@@ -528,7 +528,7 @@ function swapAction(state: GameState, actorId: PlayerId, aId: PlayerId, bId: Pla
 function detectAction(state: GameState, actorId: PlayerId, aId: PlayerId, bId: PlayerId): GameState {
   const step = openStep(state, actorId, "detect");
   assertPair(state, actorId, aId, bId);
-  const team = (id: PlayerId) => getRole(playerById(state, id)!.roleId!).team;
+  const team = (id: PlayerId) => getRole(apparentRole(playerById(state, id)!.roleId!)).team;
   const sameTeam = isPowerless(state, actorId)
     ? fabricatedSameTeam(state.seed, state.round, aId, bId)
     : team(aId) === team(bId);
