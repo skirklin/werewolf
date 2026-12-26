@@ -64,6 +64,21 @@ describe("passDeviceTurn", () => {
     expect(seats).not.toContain("p2"); // dead player never prompted
   });
 
+  it("passes to every dead player if a Ghost could be in the game, so nobody is given away", () => {
+    const dealt = nightGame(["werewolf", "ghost", "villager", "villager", "villager"]);
+    const dead = {
+      ...dealt,
+      phase: "roleReveal" as const,
+      config: exact({ werewolf: 1, ghost: 1 }),
+      players: dealt.players.map((p) => (p.id === "p1" || p.id === "p2" ? { ...p, alive: false } : p)),
+    };
+    const s = reduce(dead, { type: "startNight" });
+    const acks = new Set([nightAckKey(s.round, "p0")]);
+    expect(passDeviceTurn(s, acks)).toEqual({ kind: "night", seatId: "p1", roleId: "ghost" });
+    acks.add(nightAckKey(s.round, "p1")); // acted, or skipped
+    expect(passDeviceTurn(s, acks)).toEqual({ kind: "nightPass", seatId: "p2" });
+  });
+
   it("an actor who has already chosen is not prompted to act again", () => {
     const s = nightGame(["werewolf", "villager", "villager"]);
     // Record the wolf's choice directly in the night step.

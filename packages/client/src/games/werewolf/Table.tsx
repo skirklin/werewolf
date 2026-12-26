@@ -1,4 +1,4 @@
-import { turnKey, type PlayerView, type WerewolfAction } from "@party/werewolf";
+import { ROLES, turnKey, type PlayerView, type WerewolfAction } from "@party/werewolf";
 import type { TableProps } from "../../shell/game.js";
 import { RoleCard, RolesInPlay, TimeBadge, TownNews, StorySoFar, useTimeTheme, useDeadTheme, useSilencedTheme, silencedToday, useTurnBuzz, nameOf } from "./ui.js";
 import {
@@ -73,8 +73,9 @@ function renderPhase(view: PlayerView, send: Send, playAgain: () => void, onExit
     }
 
     case "night":
-      if (dead) return <Spectator view={view} send={send} label="🌙 The village sleeps." />;
+      // Before the dead check: a Ghost acts from the grave.
       if (view.nightPrompt) return <NightAction view={view} send={send} />;
+      if (dead) return <Spectator view={view} send={send} label="🌙 The village sleeps." />;
       if (view.nightAwaitingAck) return <NightResult view={view} send={send} />;
       if (view.idlePrompt) return <IdleNight view={view} send={send} />;
       return (
@@ -173,11 +174,18 @@ function listNames(names: string[]): string {
   return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-/** The dead watch: nothing to tap. */
+/** The dead watch: nothing to tap, though a Ghost hears when their next turn comes. */
 function Spectator({ view, send, label }: { view: PlayerView; send: Send; label: string }) {
   return (
     <div className="stack">
       <p className="muted center">{label}</p>
+      {ROLES[view.you.roleId ?? ""]?.night?.whenDead && (
+        <p className="center small">
+          {view.phase === "night"
+            ? "👻 You're watching over someone tonight."
+            : "👻 You're the Ghost. Keep your phone close: at nightfall you choose who to watch over."}
+        </p>
+      )}
       {view.phase === "dayVote" && <VoteOrder view={view} name={(id) => nameOf(view.players, id)} />}
       {view.phase === "dayDiscussion" ? (
         <MorningNews view={view} />

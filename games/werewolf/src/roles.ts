@@ -243,10 +243,22 @@ export const ROLES: Record<string, RoleDef> = {
     autoFrom: 8,
     name: "Medium",
     team: "village",
-    emoji: "👻",
+    emoji: "🧿",
     blurb:
       "You've got exactly one séance in you. Once per game, on a night you choose, yank a dead player back to the land of the living.",
     night: { kind: "raise", order: 5, once: true, targetsDead: true },
+  },
+  ghost: {
+    id: "ghost",
+    drunkMimicable: true,
+    weight: 2,
+    autoFrom: 6,
+    name: "Ghost",
+    team: "village",
+    emoji: "👻",
+    blurb:
+      "You're nobody special — until you die. From then on, each night you watch over one living player and the wolves can't touch them. Never the same person two nights running. Keep your phone close: the living won't wait for you.",
+    night: { kind: "protect", order: 31, canTargetSelf: false, noRepeat: true, whenDead: true },
   },
   gravedigger: {
     id: "gravedigger",

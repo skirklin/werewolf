@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { castVotes, voteAll, settleVote, settleNight } from "./testutil.js";
 import type { GameState, Player, GameConfig } from "./types.js";
-import { reduce, createGame, checkWinner, wonGame, living, allVotesIn, validNightTargets, fabricatedInspect, fabricatedSameTeam, DRUNK_MIMIC_KINDS } from "./engine.js";
+import { reduce, createGame, checkWinner, wonGame, living, allVotesIn, validNightTargets, fabricatedInspect, fabricatedSameTeam, nightReadyToEnd, DRUNK_MIMIC_KINDS } from "./engine.js";
 import { getRole } from "./roles.js";
-import { projectView } from "./views.js";
+import { projectView, turnKey } from "./views.js";
 import { dealRoles, validateConfig, onlyRoles } from "./setup.js";
 import { mimicableRoleIds } from "./roles.js";
 import { makeRng } from "@party/core";
@@ -1298,6 +1298,87 @@ describe("Witness", () => {
       named.add((cleared as { playerId: string }).playerId);
     }
     expect(named.has("p0") || named.has("p2")).toBe(true); // sometimes a wolf
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Ghost
+// ---------------------------------------------------------------------------
+describe("Ghost", () => {
+  const kill = (s: GameState, id: string): GameState => ({
+    ...s,
+    players: s.players.map((p) => (p.id === id ? { ...p, alive: false } : p)),
+  });
+  /** Night with the Ghost (p1) already dead. */
+  const haunting = (roles = ["werewolf", "ghost", "villager", "villager", "villager", "villager"]) =>
+    reduce(kill(gameWith(roles), "p1"), { type: "startNight" });
+
+  it("has no power while alive, and taps the decoy like anyone else", () => {
+    const s = reduce(gameWith(["werewolf", "ghost", "villager", "villager"]), { type: "startNight" });
+    expect(projectView(s, "p1").nightPrompt).toBeNull();
+    expect(projectView(s, "p1").idlePrompt).not.toBeNull();
+    expect(() => reduce(s, { type: "nightChoice", actorId: "p1", targetId: "p2" })).toThrow();
+  });
+
+  it("wakes the night after dying, and shields a living player from the wolves", () => {
+    let s = reduce(gameWith(["werewolf", "ghost", "villager", "villager", "villager"]), { type: "startNight" });
+    s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p1" });
+    s = settleNight(s);
+    expect(alive(s, "p1")).toBe(false);
+    s = settleVote(voteAll(reduce(s, { type: "startVote" }), () => null));
+    const view = projectView(s, "p1");
+    expect(view.nightPrompt).toMatchObject({ kind: "protect", roleId: "ghost", targetIds: ["p0", "p2", "p3", "p4"] });
+    expect(view.idlePrompt).toBeNull();
+    expect(turnKey(view)).toBe("night 2");
+    s = reduce(s, { type: "nightChoice", actorId: "p1", targetId: "p2" });
+    expect(turnKey(projectView(s, "p1"))).toBeNull();
+    s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p2" });
+    s = settleNight(s);
+    expect(alive(s, "p2")).toBe(true);
+  });
+
+  it("can't watch over the same player two nights running", () => {
+    let s = haunting();
+    s = reduce(s, { type: "nightChoice", actorId: "p1", targetId: "p2" });
+    s = settleNight(s);
+    s = settleVote(voteAll(reduce(s, { type: "startVote" }), () => null));
+    expect(validNightTargets(s, "p1").map((p) => p.id)).toEqual(["p0", "p3", "p4", "p5"]);
+  });
+
+  it("never holds up the night", () => {
+    let s = haunting();
+    s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p2" });
+    for (const id of ["p2", "p3", "p4"]) s = reduce(s, { type: "nightIdle", actorId: id, targetId: "p0" });
+    expect(nightReadyToEnd(s)).toBe(false); // p5 is still up, so the Ghost has time
+    s = reduce(s, { type: "nightIdle", actorId: "p5", targetId: "p0" });
+    expect(nightReadyToEnd(s)).toBe(true);
+    expect(alive(settleNight(s), "p2")).toBe(false);
+  });
+
+  it("goes quiet again if the Medium brings them back", () => {
+    let s = haunting(["werewolf", "ghost", "medium", "villager", "villager", "villager"]);
+    s = reduce(s, { type: "raiseAction", actorId: "p2", targetId: "p1" });
+    s = settleNight(s);
+    expect(alive(s, "p1")).toBe(true);
+    s = settleVote(voteAll(reduce(s, { type: "startVote" }), () => null));
+    expect(projectView(s, "p1").nightPrompt).toBeNull();
+    expect(projectView(s, "p1").idlePrompt).not.toBeNull();
+  });
+
+  it("leaves every other dead player with nothing to do", () => {
+    const s = reduce(kill(gameWith(["werewolf", "doctor", "ghost", "villager", "villager"]), "p1"), { type: "startNight" });
+    expect(projectView(s, "p1").nightPrompt).toBeNull();
+    expect(turnKey(projectView(s, "p1"))).toBeNull();
+    expect(() => reduce(s, { type: "nightChoice", actorId: "p1", targetId: "p2" })).toThrow("The dead don't act.");
+  });
+
+  it("is useless when it's really the Drunk", () => {
+    let s = kill(gameWith(["werewolf", "drunk", "villager", "villager", "villager", "villager"]), "p1");
+    s = reduce({ ...s, drunkDisguise: { p1: "ghost" } }, { type: "startNight" });
+    expect(projectView(s, "p1").nightPrompt).toMatchObject({ roleId: "ghost" });
+    s = reduce(s, { type: "nightChoice", actorId: "p1", targetId: "p2" });
+    s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p2" });
+    expect(alive(settleNight(s), "p2")).toBe(false);
   });
 });
 
