@@ -47,8 +47,6 @@ export interface NightAbility {
   optional?: boolean;
   /** For `protect` roles: the protector dies in the target's place (the Bodyguard). */
   takesTheBite?: boolean;
-  /** For `inspect` roles: the whole wolf team sees the result (the Wolf Seer). */
-  sharedWithPack?: boolean;
   /** Members act together and know each other (werewolves). */
   group?: boolean;
   /** May the actor target themselves? */
@@ -77,8 +75,8 @@ export interface RoleDef {
   weight: number;
   /**
    * Tells the village who somebody is. Hard facts compound when players compare
-   * them, which points alone don't capture, so a pool deal also caps how many it
-   * uses (see maxInfoRoles).
+   * them, so each one adds more to a deck's balance than the last (see
+   * infoStacking).
    */
   info?: boolean;
   /** One-line description shown on the role-reveal screen. */
@@ -228,8 +226,6 @@ export interface InspectResult {
   targetId: PlayerId;
   /** Exact roleId, or "werewolf"/"not-werewolf" depending on config. */
   reveal: string;
-  /** Seen by the whole wolf team, not just the one who looked (the Wolf Seer). */
-  pack?: boolean;
 }
 
 /** A Detective reading: whether two players share a team. */

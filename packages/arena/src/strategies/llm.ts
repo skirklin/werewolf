@@ -238,10 +238,6 @@ export class LlmStrategy implements Strategy {
       });
       parts.push(`What you have seen yourself (nobody else knows this): ${reads.join("; ")}.`);
     }
-    if (view.packInspects.length) {
-      const reads = view.packInspects.map((r) => `${nameOf(view, r.targetId)} is the ${ROLES[r.reveal]?.name ?? r.reveal}`);
-      parts.push(`What your pack's Wolf Seer has found (only the pack knows): ${reads.join("; ")}.`);
-    }
     if (view.myDetections.length) {
       const reads = view.myDetections.map(
         (d) =>

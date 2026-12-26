@@ -471,19 +471,19 @@ function nightChoice(state: GameState, actorId: PlayerId, targetId: PlayerId): G
   const step = openStep(state, actorId);
   assert(validNightTargets(state, actorId).some((t) => t.id === targetId), "You can't pick them tonight.");
   if (step.kind === "inspect") {
-    const { reveal: format = "exactRole", sharedWithPack } = getRole(step.roleId).night!;
+    const format = getRole(step.roleId).night!.reveal ?? "exactRole";
     const roleId = apparentRole(playerById(state, targetId)!.roleId!);
     const fake = fabricatedInspect(state.seed, state.round, targetId, format);
     const reveal = isPowerless(state, actorId)
-      ? sharedWithPack && fake === "werewolf"
-        ? "villager" // the pack knows its own, so a stranger who's a wolf would give the fake away
+      ? onWolfTeam(step.roleId) && fake === "werewolf"
+        ? "villager" // a Wolf Seer knows the pack, so a stranger who's a wolf would give the fake away
         : fake
       : format === "exactRole"
         ? roleId
         : isWolf(roleId)
           ? "werewolf"
           : "not-werewolf";
-    state = { ...state, inspects: [...state.inspects, { round: state.round, seerId: actorId, targetId, reveal, ...(sharedWithPack && { pack: true }) }] };
+    state = { ...state, inspects: [...state.inspects, { round: state.round, seerId: actorId, targetId, reveal }] };
   }
   return submit(state, step, actorId, { t: "target", target: targetId });
 }

@@ -63,8 +63,8 @@ export const ROLES: Record<string, RoleDef> = {
     // The pack always has a killer: with no plain Werewolf left, they hunt instead.
     succeeds: "werewolf",
     blurb:
-      "The pack's nose for secrets. Each night, sniff out one player's true role — the whole pack sees what you find. You leave the hunting to the others, but if no other Werewolf is left, you take it up yourself.",
-    night: { kind: "inspect", order: 19, canTargetSelf: false, reveal: "exactRole", sharedWithPack: true },
+      "The pack's nose for secrets. Each night, sniff out one player's true role. The pack never sees what you find; steering them by day is up to you. You leave the hunting to the others, but if no other Werewolf is left, you take it up yourself.",
+    night: { kind: "inspect", order: 19, canTargetSelf: false, reveal: "exactRole" },
   },
   seer: {
     id: "seer",
@@ -193,7 +193,7 @@ export const ROLES: Record<string, RoleDef> = {
     id: "lycan",
     drunkMimicable: true,
     weight: -1,
-    autoFrom: 7,
+    autoFrom: 6,
     name: "Lycan",
     team: "village",
     emoji: "🌕",

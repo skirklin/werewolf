@@ -108,9 +108,21 @@ function houseRuleBalance(config: GameConfig): number {
   );
 }
 
-/** A deck's balance: its roles' weights plus the house rules. Positive favors the village. */
+/**
+ * Extra village points for information roles (RoleDef.info) dealt together: in
+ * the first 33 recorded games the village won all 7 where three were dealt, and
+ * about half of the rest. Points rather than a cap on purpose: a cap would be
+ * public knowledge, and one claim too many would expose a liar. This way a
+ * stacked deck is rarer and faces stronger wolves, but is never impossible.
+ */
+export function infoStacking(deck: readonly string[]): number {
+  const n = deck.filter((id) => getRole(id).info).length;
+  return (n * (n - 1)) / 2; // none for one, 1 for two, 3 for three, 6 for four
+}
+
+/** A deck's balance: its roles' weights, stacked information and the house rules. Positive favors the village. */
 export function deckBalance(deck: readonly string[], config: GameConfig): number {
-  return deck.reduce((sum, id) => sum + getRole(id).weight, 0) + houseRuleBalance(config);
+  return deck.reduce((sum, id) => sum + getRole(id).weight, 0) + infoStacking(deck) + houseRuleBalance(config);
 }
 
 /** The balance a pool deal aims for. */
@@ -152,21 +164,6 @@ function poolCards(pool: readonly string[], config: GameConfig): string[] {
   return Array.from({ length: allowsRepeats(config) ? MAX_COPIES : 1 }, () => pool).flat();
 }
 
-/**
- * The most information roles (RoleDef.info) a pool deal uses. In the first 33
- * recorded games the village won all 7 where three were dealt, and about half
- * of the rest.
- */
-export function maxInfoRoles(playerCount: number): number {
-  return Math.max(2, Math.floor(playerCount / 4));
-}
-
-/** These cards without the information roles past the cap. Keeps their order. */
-function capInfo(cards: readonly string[], playerCount: number): string[] {
-  let left = maxInfoRoles(playerCount);
-  return cards.filter((id) => !getRole(id).info || left-- > 0);
-}
-
 /** The pool's wolf-team specials (they take wolf seats) and the rest (village and solo). */
 function splitPool(pool: readonly string[]) {
   return { wolfSpecials: pool.filter(onWolfTeam), restPool: pool.filter((id) => !onWolfTeam(id)) };
@@ -177,8 +174,7 @@ function splitPool(pool: readonly string[]) {
  * team size from the wolf share band — Werewolves, plus any wolf-team
  * specials (Infector, Henchman, Poisoner) in some of those seats — then
  * specials in every other seat, never a role twice unless the host allows
- * repeats (then twice at most), and no more information roles than
- * maxInfoRoles. Villagers only fill seats
+ * repeats (then twice at most). Villagers only fill seats
  * the pool runs out of specials for.
  *
  * Acceptable: within BALANCE_TOLERANCE of the target (or, if the pool can't
@@ -204,7 +200,7 @@ function balancedDecks(config: GameConfig, playerCount: number, rng: () => numbe
     // A Henchman joins the pack rather than thinning it: the town only has to
     // find the real wolves, and one of those is too easy to catch at a big table.
     if (wolfCount - drawn.filter((id) => !isWolf(id)).length < fewestRealWolves) continue;
-    const rest = capInfo(shuffle(restPool, rng), playerCount).slice(0, restSeats);
+    const rest = shuffle(restPool, rng).slice(0, restSeats);
     const deck = [
       ...drawn,
       ...Array<string>(wolfCount - nWolfSpecials).fill("werewolf"),
@@ -277,7 +273,7 @@ export function possibleRoles(config: GameConfig, playerCount: number): string[]
     // Seats the pool's specials can't fill go to Villagers,
     // so they're possible even when the Villager isn't ticked.
     const { restPool } = splitPool(poolCards(pool, config));
-    if (capInfo(restPool, playerCount).length < playerCount - werewolfRange(sel, playerCount).min) ids.add(VILLAGER_ROLE_ID);
+    if (restPool.length < playerCount - werewolfRange(sel, playerCount).min) ids.add(VILLAGER_ROLE_ID);
   }
   // Wolves first, then village, then solo — the order players read a setup in.
   const rank = { werewolf: 0, village: 1, solo: 2 } as const;

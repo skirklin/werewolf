@@ -1534,26 +1534,19 @@ describe("Bodyguard", () => {
 describe("Wolf Seer", () => {
   const sniff = (s: GameState) => reduce(reduce(s, { type: "startNight" }), { type: "nightChoice", actorId: "p1", targetId: "p2" });
 
-  it("learns an exact role, shared with the wolf team and nobody else", () => {
+  it("learns an exact role, and nobody else hears it — not even the pack", () => {
     const s = sniff(gameWith(["werewolf", "wolfSeer", "doctor", "henchman", "villager", "villager", "villager", "villager"]));
     expect(projectView(s, "p1").myInspects).toMatchObject([{ targetId: "p2", reveal: "doctor" }]);
-    expect(projectView(s, "p1").packInspects).toEqual([]);
-    for (const mate of ["p0", "p3"]) expect(projectView(s, mate).packInspects).toMatchObject([{ targetId: "p2", reveal: "doctor" }]);
-    for (const other of ["p2", "p4"]) expect(projectView(s, other).packInspects).toEqual([]);
+    for (const other of ["p0", "p2", "p3", "p4"]) {
+      expect(projectView(s, other).myInspects).toEqual([]);
+      expect(JSON.stringify(projectView(s, other))).not.toContain('"reveal"');
+    }
   });
 
-  it("never sniffs the pack, and doesn't share with a Drunk who dreams of one", () => {
-    let s = gameWith(["werewolf", "wolfSeer", "doctor", "drunk", "villager", "villager", "villager"]);
-    s = sniff({ ...s, drunkDisguise: { p3: "werewolf" }, drunkPack: { p3: ["p1"] } });
+  it("knows the pack, and never sniffs its own", () => {
+    const s = reduce(gameWith(["werewolf", "wolfSeer", "doctor", "villager", "villager", "villager"]), { type: "startNight" });
+    expect(projectView(s, "p1").packmates).toEqual(["p0"]);
     expect(validNightTargets(s, "p1").map((p) => p.id)).not.toContain("p0");
-    expect(projectView(s, "p3").packInspects).toEqual([]);
-  });
-
-  it("a former Seer's visions stay their own after joining the pack", () => {
-    let s = gameWith(["werewolf", "seer", "villager", "villager", "villager"]);
-    s = sniff(s);
-    s = { ...s, players: s.players.map((p) => (p.id === "p1" ? { ...p, roleId: "werewolf" } : p)) };
-    expect(projectView(s, "p0").packInspects).toEqual([]);
   });
 
   it("spiked, never 'finds' a wolf the pack doesn't know", () => {

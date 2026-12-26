@@ -65,7 +65,7 @@ const NIGHT_VERB_BY_ROLE: Record<string, string> = { gravedigger: "Dig up", ghos
 const NIGHT_PROMPT_BY_ROLE: Record<string, string> = {
   gravedigger: "Choose a grave to dig up",
   bodyguard: "Who do you stand watch over? If the wolves come for them, you die in their place",
-  wolfSeer: "Whose secret do you sniff out? The whole pack sees what you find",
+  wolfSeer: "Whose secret do you sniff out? Only you will know what you find",
   ghost: "You're dead, but not done. Who do you keep safe from the wolves tonight? Not the same person two nights running",
 };
 
@@ -316,26 +316,13 @@ export function NightResult({ view, send }: { view: PlayerView; send: Send }) {
   );
 }
 
-/** Every vision this player has had, night by night — and, for a wolf, what their Wolf Seer has found. */
+/** Every vision this player has had, night by night. */
 export function InspectHistory({ view }: { view: PlayerView }) {
-  return (
-    <>
-      <Readings
-        view={view}
-        title={ROLES[view.you.roleId ?? ""]?.night?.targetsDead ? "⚰️ What you've dug up" : "🔮 Your visions"}
-        readings={view.myInspects}
-      />
-      <Readings view={view} title="🐾 What your Wolf Seer found" readings={view.packInspects} />
-    </>
-  );
-}
-
-function Readings({ view, title, readings }: { view: PlayerView; title: string; readings: PlayerView["myInspects"] }) {
-  if (readings.length === 0) return null;
+  if (view.myInspects.length === 0) return null;
   return (
     <div className="card tight stack">
-      <b>{title}</b>
-      {readings.map((r, i) => {
+      <b>{ROLES[view.you.roleId ?? ""]?.night?.targetsDead ? "⚰️ What you've dug up" : "🔮 Your visions"}</b>
+      {view.myInspects.map((r, i) => {
         const label =
           r.reveal === "werewolf"
             ? "🐺 Werewolf"

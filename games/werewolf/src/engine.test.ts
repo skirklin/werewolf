@@ -124,9 +124,10 @@ describe("role selection", () => {
 
   it("the balance setting moves the deal toward that side", () => {
     const avg = (b: "wolves" | "even" | "village") => {
+      const leaning: GameConfig = { ...AUTO, selection: { mode: "pool", overrides: {}, balance: b } };
       let sum = 0;
       for (let seed = 1; seed <= 40; seed++)
-        sum += deckBalance(dealRoles(seats(9), pool(RICH, b), makeRng(seed)).map((p) => p.roleId!), pool(RICH, b));
+        sum += deckBalance(dealRoles(seats(9), leaning, makeRng(seed)).map((p) => p.roleId!), leaning);
       return sum / 40;
     };
     expect(avg("wolves")).toBeLessThan(avg("even"));
