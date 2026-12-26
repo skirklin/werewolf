@@ -697,10 +697,21 @@ function announce(
 function proceed(state: GameState): GameState {
   assert(state.phase === "announce" && state.announcement, "There's nothing to move on from.");
   const a = state.announcement;
+  // The day board shows the morning's news, so it stays until the vote's result replaces it.
+  if (a.next === "day") return { ...state, phase: "dayDiscussion" };
   const next: GameState = { ...state, announcement: null };
   if (a.next === "gameOver") return finish(next, a.winner!, a.soloWinnerId);
-  if (a.next === "day") return { ...next, phase: "dayDiscussion" };
   return beginNight(next);
+}
+
+/**
+ * Close the night and wake the town. The day opens by itself, with the
+ * morning's news on the board — nobody has to tap to start it. Only a dawn
+ * that ends the game stops to be read before the final reveal.
+ */
+export function wakeTown(state: GameState): GameState {
+  const dawn = endNight(state);
+  return dawn.announcement?.next === "day" ? proceed(dawn) : dawn;
 }
 
 /** The rest of the wolf team, if `id` is on it: who a pack member knows. */

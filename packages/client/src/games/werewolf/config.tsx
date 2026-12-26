@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import {
   assignableSpecialRoles,
   poolEligibleRoles,
@@ -217,6 +217,15 @@ function PoolEditor({
           );
         }}
       />
+      <div className="card tight rules">
+        <Rule
+          icon="👯"
+          label="Allow two of the same role"
+          help="Off, each special role turns up at most once. On, there can be two of any of them — two Seers, two Hunters — so two people claiming the same role may both be telling the truth."
+          checked={!!sel.repeats}
+          onChange={(on) => onChange({ ...sel, repeats: on })}
+        />
+      </div>
       {shownRole && (
         <div className="role-detail">
           {shownRole.emoji} <b>{shownRole.name}</b> — {shownRole.blurb}{" "}
@@ -281,9 +290,11 @@ function Rule({
   onChange: (on: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
+  // Tied to the checkbox by id: a bare label would click its first control, the ⓘ.
+  const id = useId();
   return (
     <div className="rule">
-      <label className="rule-row">
+      <label className="rule-row" htmlFor={id}>
         <span aria-hidden>{icon}</span>
         <span className="grow">{label}</span>
         <button
@@ -298,7 +309,7 @@ function Rule({
         >
           ⓘ
         </button>
-        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       </label>
       {open && <div className="muted small rule-help">{help}</div>}
     </div>
