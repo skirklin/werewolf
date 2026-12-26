@@ -324,7 +324,7 @@ export interface GameState {
   detections: DetectionResult[];
   /** Players getting the cold shoulder today: no talking, no vote (set by the Gossip). */
   silenced: PlayerId[];
-  /** What's being announced (phase "announce"), else null. */
+  /** What's being announced (phase "announce"), or this morning's news once the day has begun; else null. */
   announcement: Announcement | null;
   /** Private dawn notices, per player: kept through the day, cleared at nightfall. */
   notices: Record<PlayerId, Notice>;

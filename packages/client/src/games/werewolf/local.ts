@@ -10,6 +10,7 @@ import {
   allVotesIn,
   living,
   unackedNightResults,
+  wakeTown,
   type GameState,
   type GameConfig,
   type Player,
@@ -85,7 +86,7 @@ export function useLocalGame(): LocalGame {
     setAcks(nextAcks);
     const allDone =
       living(s).every((p) => nextAcks.has(nightAckKey(s.round, p.id))) && allNightStepsDone(s);
-    return allDone ? reduce(s, { type: "endNight" }) : s;
+    return allDone ? wakeTown(s) : s;
   };
 
   const act = (action: WerewolfAction) => {

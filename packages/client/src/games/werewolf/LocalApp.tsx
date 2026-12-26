@@ -10,8 +10,8 @@ import {
 import { useLocalGame } from "./local.js";
 import { RoleConfigEditor } from "./config.js";
 import { WhatsNew } from "./WhatsNew.js";
-import { RoleCard, LogFeed, RolesInPlay, TownNews, StorySoFar, BallotLines, useTimeTheme, timeLabel, nameOf } from "./ui.js";
-import { TargetGrid, NightAction, NightResult, ColdShoulderNote, GameOver, PlayerList, AnnouncementScreen, NoticeCard } from "./phases.js";
+import { RoleCard, LogFeed, RolesInPlay, StorySoFar, BallotLines, useTimeTheme, timeLabel, nameOf } from "./ui.js";
+import { TargetGrid, NightAction, NightResult, ColdShoulderNote, GameOver, PlayerList, AnnouncementScreen, MorningNews, NoticeCard } from "./phases.js";
 
 export function LocalApp({ onExit }: { onExit: () => void }) {
   const game = useLocalGame();
@@ -142,7 +142,8 @@ function LocalPlay({
   if (state.phase === "dayDiscussion") {
     return (
       <Public title={timeLabel("day", state.round)} onExit={onExit}>
-        <TownNews log={publicLog(state)} voteHistory={view.voteHistory} round={state.round} players={publicPlayers(state)} />
+        {/* Read out to the table, so no "you": the phone isn't anyone's just now. */}
+        <MorningNews view={{ ...view, you: { ...view.you, id: "-" }, players: publicPlayers(state), log: publicLog(state) }} />
         <ColdShoulderNote view={view} />
         <PlayerList players={publicPlayers(state)} youId="-" />
         <RolesInPlay view={view} />

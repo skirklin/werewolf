@@ -440,9 +440,8 @@ describe("werewolf in a room", () => {
     ww(room, wolf, { type: "nightChoice", targetId: victimId });
     idleAll(room, clients);
 
-    // Dawn is announced to everyone; the host moves them on to the day.
+    // The day opens by itself, with the morning's news for everyone.
     expect(clients[1].view!.announcement).toMatchObject({ kind: "dawn", events: [{ t: "killed", playerId: victimId }] });
-    ww(room, host, { type: "proceed" });
     expect(host.view!.phase).toBe("dayDiscussion");
     expect(byId(victimId).view!.you.alive).toBe(false);
 

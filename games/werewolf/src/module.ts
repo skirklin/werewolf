@@ -2,7 +2,7 @@ import { GameError, type GameModule, type RosterEntry } from "@party/core";
 import type { GameConfig, GameState, Player } from "./types.js";
 import type { PlayerView } from "./views.js";
 import type { WerewolfAction } from "./protocol.js";
-import { createGame, reduce, nightReadyToEnd, allVotesIn, leaderId, type Action } from "./engine.js";
+import { createGame, reduce, nightReadyToEnd, wakeTown, allVotesIn, leaderId, type Action } from "./engine.js";
 import { validateConfig } from "./setup.js";
 import { projectView } from "./views.js";
 import { toGameRecord, type GameRecord } from "./record.js";
@@ -49,12 +49,12 @@ export const werewolfModule: GameModule<GameConfig, GameState, PlayerView> & {
 
   act(state, seatId, raw, { isHost }) {
     const action = toEngineAction(seatId, raw as WerewolfAction, isHost, seatId === leaderId(state));
-    let next = reduce(state, action);
+    // The host's "end the night now" opens the day the same way as a night that finishes by itself.
+    let next = action.type === "endNight" ? wakeTown(state) : reduce(state, action);
     // Auto-resolve phases so play flows without manual prompting.
     // The night waits for every actor to act AND to dismiss any private result,
     // so a Seer's vision can't be swept away by dawn before it's been read.
-    if (next.phase === "night" && next.night && nightReadyToEnd(next))
-      next = reduce(next, { type: "endNight" });
+    if (next.phase === "night" && next.night && nightReadyToEnd(next)) next = wakeTown(next);
     if (next.phase === "dayVote" && allVotesIn(next)) next = reduce(next, { type: "resolveVote" });
     return next;
   },

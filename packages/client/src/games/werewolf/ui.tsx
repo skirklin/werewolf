@@ -78,7 +78,7 @@ export function turnKey(view: PlayerView): string | null {
 
 /**
  * Buzz the phone when it's your turn. Android only: iPhone browsers have no
- * vibration, and there this quietly does nothing.
+ * vibration, so every phone's screen flashes too (see turn-flash).
  */
 export function useTurnBuzz(view: PlayerView) {
   const key = turnKey(view);

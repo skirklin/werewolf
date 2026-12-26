@@ -387,6 +387,19 @@ body[data-silenced="true"][data-time]::before {
 .silenced-strip .big { font-size: 2.6rem; line-height: 1.1; }
 .silenced-strip b { font-size: 1.4rem; }
 
+/* Your turn: three soft pulses over the whole screen, under three a second so
+ * it's safe for people sensitive to flashing. */
+.turn-flash {
+  position: fixed; inset: 0; z-index: 70; pointer-events: none;
+  background: var(--moon); opacity: 0;
+  animation: turn-flash 0.7s ease-in-out 3;
+}
+body[data-time="day"] .turn-flash { background: var(--accent); }
+@keyframes turn-flash { 50% { opacity: 0.75; } }
+@media (prefers-reduced-motion: reduce) {
+  .turn-flash { animation: turn-flash 1.6s ease-in-out 1; }
+}
+
 .time-badge {
   align-self: center;
   display: inline-flex; align-items: center; gap: 8px;

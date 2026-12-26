@@ -1,8 +1,8 @@
 import type { PlayerView, WerewolfAction } from "@party/werewolf";
 import type { TableProps } from "../../shell/game.js";
-import { RoleCard, RolesInPlay, TimeBadge, TownNews, StorySoFar, useTimeTheme, useDeadTheme, useSilencedTheme, silencedToday, useTurnBuzz, nameOf } from "./ui.js";
+import { RoleCard, RolesInPlay, TimeBadge, TownNews, StorySoFar, useTimeTheme, useDeadTheme, useSilencedTheme, silencedToday, turnKey, useTurnBuzz, nameOf } from "./ui.js";
 import {
-  NightAction, NightResult, IdleNight, AnnouncementScreen, DayBoard, VoteAction, VoteOrder, InspectHistory,
+  NightAction, NightResult, IdleNight, AnnouncementScreen, MorningNews, DayBoard, VoteAction, VoteOrder, InspectHistory,
   DetectionHistory, ChatPanel, GameOver, PlayerList, type Send,
 } from "./phases.js";
 
@@ -10,12 +10,15 @@ import {
 export function WerewolfTable({ view, act, playAgain, onExit }: TableProps<PlayerView, WerewolfAction>) {
   useTimeTheme(view.phase);
   useTurnBuzz(view);
+  const turn = turnKey(view);
   const out = !view.you.alive && view.phase !== "gameOver";
   useDeadTheme(out);
   const silenced = silencedToday(view);
   useSilencedTheme(silenced);
   return (
     <>
+      {/* The buzz for eyes: iPhones can't vibrate for a web page. A new key replays it. */}
+      {turn && <div key={turn} className="turn-flash" aria-hidden />}
       {out && <div className="dead-strip">💀 You're dead</div>}
       {silenced && (
         <div className="silenced-strip" role="status">
@@ -176,7 +179,11 @@ function Spectator({ view, send, label }: { view: PlayerView; send: Send; label:
     <div className="stack">
       <p className="muted center">{label}</p>
       {view.phase === "dayVote" && <VoteOrder view={view} name={(id) => nameOf(view.players, id)} />}
-      <TownNews log={view.log} voteHistory={view.voteHistory} round={view.round} players={view.players} />
+      {view.phase === "dayDiscussion" ? (
+        <MorningNews view={view} />
+      ) : (
+        <TownNews log={view.log} voteHistory={view.voteHistory} round={view.round} players={view.players} />
+      )}
       {view.phase !== "night" && view.config.chat !== false && <ChatPanel view={view} send={send} />}
       <PlayerList players={view.players} youId={view.you.id} />
     </div>

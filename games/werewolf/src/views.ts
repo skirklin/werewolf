@@ -153,7 +153,7 @@ export interface PlayerView {
   votes: Record<PlayerId, PlayerId | null>;
   /** Every past day's ballot, voter by voter (public). */
   voteHistory: VoteRecord[];
-  /** What's being announced (phase "announce"): the dawn, or a vote's result. Public. */
+  /** What's being announced (phase "announce"), or by day, the morning's news. Public. */
   announcement: Announcement | null;
   /**
    * What changed for you overnight (only yours), shown with the dawn
