@@ -2,7 +2,7 @@ import { ROLES, turnKey, type PlayerView, type WerewolfAction } from "@party/wer
 import type { TableProps } from "../../shell/game.js";
 import { RoleCard, RolesInPlay, TimeBadge, TownNews, StorySoFar, useTimeTheme, useDeadTheme, useSilencedTheme, silencedToday, useTurnBuzz, nameOf } from "./ui.js";
 import {
-  NightAction, NightResult, HauntPanel, IdleNight, AnnouncementScreen, MorningNews, DayBoard, VoteAction, VoteOrder, InspectHistory,
+  NightAction, NightResult, IdleNight, AnnouncementScreen, MorningNews, DayBoard, VoteAction, VoteOrder, InspectHistory,
   DetectionHistory, ChatPanel, GameOver, PlayerList, type Send,
 } from "./phases.js";
 
@@ -174,12 +174,11 @@ function listNames(names: string[]): string {
   return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-/** The dead watch, and at night may vote on who to haunt. A Ghost hears when their next turn comes. */
+/** The dead watch: nothing to tap, though a Ghost hears when their next turn comes. */
 function Spectator({ view, send, label }: { view: PlayerView; send: Send; label: string }) {
   return (
     <div className="stack">
       <p className="muted center">{label}</p>
-      {view.haunt && <HauntPanel view={view} send={send} />}
       {ROLES[view.you.roleId ?? ""]?.night?.whenDead && (
         <p className="center small">
           {view.phase === "night"

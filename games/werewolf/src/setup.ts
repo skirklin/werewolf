@@ -50,7 +50,6 @@ export function recommendedConfig(_playerCount: number): GameConfig {
     peacefulFirstNight: true,
     // Most tables play in person and just talk out loud.
     chat: false,
-    haunting: true,
   };
 }
 

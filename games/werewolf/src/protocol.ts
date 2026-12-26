@@ -20,8 +20,6 @@ export type WerewolfAction =
   | { type: "nightAck" }
   /** A player with no power tonight taps through their decoy prompt. */
   | { type: "nightIdle"; targetId: PlayerId }
-  /** A dead player votes for someone to haunt (house rule). Changeable until dawn. */
-  | { type: "haunt"; targetId: PlayerId }
   | { type: "endNight" }
   | { type: "startVote" }
   | { type: "castVote"; targetId: PlayerId | null }

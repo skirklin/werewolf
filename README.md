@@ -81,11 +81,6 @@ Toggles that sit alongside the role setup:
 - **Reveal more information** — announces saves and protected kills instead of a
   vague "quiet night" (tilts things toward the villagers).
 
-- **The dead can haunt** — once two players are out, the dead vote each night on
-  a living player. If at least two agree (and it's no tie), that player can't
-  use a night power the following night, and is told so privately at dawn. The
-  night never waits for the dead.
-
 Always on: the Doctor can't shield the same patient two nights running.
 
 ## Agent arena

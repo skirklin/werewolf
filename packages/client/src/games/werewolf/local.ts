@@ -94,11 +94,8 @@ export function useLocalGame(): LocalGame {
   const act = (action: WerewolfAction) => {
     if (!state || state.phase !== "night" || !seatId) return;
     const next = reduce(state, toEngineAction(seatId, action, false));
-    // A Seer or Detective keeps the device until they've read their result
-    // (nightAck), and a Ghost until they've voted on who to haunt.
-    const haunt = projectView(next, seatId).haunt;
-    const more = unackedNightResults(next).includes(seatId) || (!!haunt && !(seatId in haunt.votes));
-    setState(more ? next : advanceNight(next, seatId));
+    // A Seer or Detective keeps the device until they've read their result (nightAck).
+    setState(unackedNightResults(next).includes(seatId) ? next : advanceNight(next, seatId));
   };
 
   const proceed = () => {

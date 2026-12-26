@@ -28,8 +28,6 @@ import {
   voteOrderFor,
   leaderId,
   packmatesOf,
-  canHaunt,
-  hauntTargets,
 } from "./engine.js";
 
 /**
@@ -121,13 +119,6 @@ export interface PlayerView {
    * nothing (send nightIdle); the night waits for it all the same.
    */
   idlePrompt: { targetIds: PlayerId[] } | null;
-  /** You're living and the dead are haunting you: no night power until the next dawn. */
-  haunted: boolean;
-  /**
-   * For the dead, at night, when enough of them are out to haunt someone: who
-   * they may pick, and how the dead have voted so far (only they see it).
-   */
-  haunt: { targetIds: PlayerId[]; votes: Record<PlayerId, PlayerId> } | null;
   /**
    * For a Hunter: who they'd take down with them right now (their latest
    * pick), or null. Only the Hunter sees it.
@@ -228,14 +219,10 @@ function roleVisibleTo(state: GameState, targetId: PlayerId, viewerId: PlayerId)
  * each new ask, or null. At night it's the same for everyone alive: powers and
  * decoys alike get a prompt at nightfall, so a buzz heard across the table
  * says nothing about who holds a power. (Reading a result isn't a new ask.)
- * The dead are left alone, unless they have a power that works from the grave
- * or a haunting to vote on.
+ * The dead are left alone, unless they have a power that works from the grave.
  */
 export function turnKey(view: PlayerView): string | null {
-  if (!view.you.alive) {
-    const asked = view.nightPrompt || (view.haunt && !(view.you.id in view.haunt.votes));
-    return asked ? `night ${view.round}` : null;
-  }
+  if (!view.you.alive && !view.nightPrompt) return null;
   if (view.phase === "night") return view.nightPrompt || view.idlePrompt ? `night ${view.round}` : null;
   if (view.phase === "dayDiscussion" || view.phase === "dayVote")
     return view.voteTurn === view.you.id ? `${view.phase} ${view.round}` : null;
@@ -327,11 +314,6 @@ export function projectView(state: GameState, viewerId: PlayerId): PlayerView {
     nightPrompt,
     nightAwaitingAck,
     idlePrompt,
-    haunted: you.alive && state.haunted === viewerId,
-    haunt:
-      state.phase === "night" && state.night && !you.alive && canHaunt(state)
-        ? { targetIds: hauntTargets(state).map((p) => p.id), votes: { ...state.night.haunts } }
-        : null,
     myMark,
     myInspects,
     myDetections,
