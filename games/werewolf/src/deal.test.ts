@@ -77,6 +77,14 @@ describe("no deal hands the village the game", () => {
     }
   });
 
+  it("seldom deals two solo roles together, but can", () => {
+    const two = Array.from({ length: 600 }, (_, i) => dealRoles(seats(9), setup("even"), makeRng(i + 1))).filter(
+      (dealt) => dealt.filter((p) => getRole(p.roleId!).team === "solo").length >= 2
+    ).length;
+    expect(two / 600).toBeLessThan(0.15);
+    expect(two).toBeGreaterThan(0);
+  });
+
   it("still deals from a pool with no information roles", () => {
     const config = setup("even");
     config.selection = { mode: "pool", overrides: onlyRoles(["doctor", "hunter"]) };

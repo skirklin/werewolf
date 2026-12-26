@@ -61,6 +61,8 @@ const view = {
   chat: [],
   log: [],
   myInspects: [],
+  myGrudge: null,
+  settledGrudges: [],
   myDetections: [],
   silencedIds: [],
   voteTally: {},

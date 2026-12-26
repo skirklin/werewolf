@@ -28,6 +28,7 @@ import {
   voteOrderFor,
   leaderId,
   packmatesOf,
+  settledGrudges,
 } from "./engine.js";
 
 /**
@@ -124,6 +125,10 @@ export interface PlayerView {
    * pick), or null. Only the Hunter sees it.
    */
   myMark: PlayerId | null;
+  /** For a Grudge: who they want voted out, and whether they've got their way. Only they see it. */
+  myGrudge: { targetId: PlayerId; settled: boolean } | null;
+  /** Grudges who got their way. Empty until the game is over. */
+  settledGrudges: PlayerId[];
   /** Your seer inspections across all rounds (only yours). */
   myInspects: InspectResult[];
   /** Your detective readings across all rounds (only yours). */
@@ -285,6 +290,7 @@ export function projectView(state: GameState, viewerId: PlayerId): PlayerView {
   }
 
   const myMark = state.hunterMark[viewerId] ?? null;
+  const grudgeTarget = you.roleId && getRole(you.roleId).winsByGrudge ? state.grudges?.[viewerId] : undefined;
 
   const myInspects = state.inspects.filter((r) => r.seerId === viewerId);
   const myDetections = state.detections.filter((r) => r.detectiveId === viewerId);
@@ -315,6 +321,8 @@ export function projectView(state: GameState, viewerId: PlayerId): PlayerView {
     nightAwaitingAck,
     idlePrompt,
     myMark,
+    myGrudge: grudgeTarget ? { targetId: grudgeTarget, settled: !!state.used[viewerId] } : null,
+    settledGrudges: state.phase === "gameOver" ? settledGrudges(state) : [],
     myInspects,
     myDetections,
     ready: state.phase === "roleReveal" ? [...state.ready] : [],

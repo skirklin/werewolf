@@ -101,17 +101,28 @@ function canBreakTie(state: GameState): boolean {
 
 /**
  * Whether a player won: their final role's side won (or they're the solo
- * winner), or they only needed to survive (the Poisoner) and did.
+ * winner), or they only needed to survive (the Poisoner) or settle a score (the
+ * Grudge) and did.
  */
 export function wonGame(
   p: { id: PlayerId; roleId: string | null; alive: boolean },
   winner: Team | null,
-  soloWinnerId: PlayerId | null
+  soloWinnerId: PlayerId | null,
+  /** Grudges who got their way (see settledGrudges). */
+  settled: readonly PlayerId[] = []
 ): boolean {
   if (!winner || !p.roleId) return false;
   const role = getRole(p.roleId);
+  if (role.winsByGrudge) return settled.includes(p.id);
   if (role.winsBySurviving) return p.alive;
   return winner === "solo" ? p.id === soloWinnerId : role.team === winner;
+}
+
+const isGrudge = (p: Player) => !!p.roleId && !!getRole(p.roleId).winsByGrudge;
+
+/** Grudges the town has voted out the right player for. */
+export function settledGrudges(state: GameState): PlayerId[] {
+  return state.players.filter((p) => isGrudge(p) && state.used[p.id]).map((p) => p.id);
 }
 
 /**
@@ -382,6 +393,7 @@ function startGame(state: GameState, config: GameConfig): GameState {
     witchPotions,
     drunkDisguise,
     drunkPack,
+    grudges: findGrudges(startingPlayers, {}, {}, state.seed, 0),
     players: startingPlayers,
     dealtRoles,
     dealtDisguises: { ...drunkDisguise },
@@ -652,6 +664,28 @@ function fireDyingShots(
 }
 
 /**
+ * Every living Grudge resents a living player other than themselves, picked at
+ * random from the whole table (so it says nothing about who anyone is). Fills
+ * in whoever has nobody: at the deal, or when their target is gone.
+ */
+function findGrudges(
+  players: Player[],
+  grudges: Record<PlayerId, PlayerId>,
+  used: GameState["used"],
+  seed: number,
+  round: number
+): Record<PlayerId, PlayerId> {
+  const next = { ...grudges };
+  const alive = players.filter((p) => p.alive);
+  for (const g of alive.filter((p) => isGrudge(p) && !used[p.id])) {
+    if (next[g.id] !== g.id && alive.some((p) => p.id === next[g.id])) continue;
+    const others = alive.filter((p) => p.id !== g.id);
+    if (others.length) next[g.id] = pick(others, makeRng(seedFor(seed, round, `grudge|${g.id}`))).id;
+  }
+  return next;
+}
+
+/**
  * Each Witness who died since `before` vouches for one living player on the
  * village's side, out loud — never a wolf, a Henchman, or a solo role. The
  * engine picks at random among those not already vouched for, so it can't be
@@ -803,6 +837,13 @@ function endNight(state: GameState): GameState {
       ? liveSteps.filter(takesTheBite).flatMap((s) => Object.entries(picksOf([s]))).find(([, ward]) => ward === attackedId)?.[0]
       : undefined;
   const victimId = guardId ?? attackedId;
+  // A Tough Guy shrugs off the first bite that gets through: to the town, a
+  // save like any other. They aren't told.
+  const struck = victimId ? playerById(state, victimId) : undefined;
+  if (struck?.roleId && getRole(struck.roleId).survivesFirstBite && !protectedIds.has(struck.id) && !used[struck.id]) {
+    protectedIds.add(struck.id);
+    used[struck.id] = true;
+  }
 
   // Assemble deaths. Poison bypasses protection, so a protected wolf-victim who
   // is also poisoned still dies — and must be logged as a death, not "saved".
@@ -857,6 +898,7 @@ function endNight(state: GameState): GameState {
     drunkPack: { ...state.drunkPack },
     lastTarget,
     hunterMark,
+    grudges: { ...state.grudges },
   };
   // Spend one-time powers (Medium raise, Infector convert) BEFORE swaps, so the
   // spent flag is written under the current id and then travels with the role...
@@ -879,6 +921,7 @@ function endNight(state: GameState): GameState {
   const next: GameState = {
     ...state,
     ...roleState,
+    grudges: findGrudges(players, roleState.grudges, roleState.used, state.seed, state.round),
     players,
     drugged: targetsOf("block"), // the Poisoner's pick loses their power tomorrow night
     silenced: targetsOf("silence"), // the Gossip's mark: no talking or voting tomorrow
@@ -910,6 +953,7 @@ function dawnNotices(
     if (infected.includes(p.id)) n.infected = true;
     if (promoted.includes(p.id)) n.promoted = true;
     if (was && !was.alive) n.raised = true;
+    if (isGrudge(p) && !after.used[p.id] && after.grudges?.[p.id] !== before.grudges?.[p.id]) n.newGrudge = true;
     const pack = (s: GameState) => packmatesOf(s, p.id).join();
     if (!n.roleId && pack(before) !== pack(after)) n.packChanged = true;
     if (Object.keys(n).length) notices[p.id] = n;
@@ -935,6 +979,7 @@ interface RoleState {
   drunkPack: GameState["drunkPack"];
   lastTarget: GameState["lastTarget"];
   hunterMark: GameState["hunterMark"];
+  grudges: Record<PlayerId, PlayerId>;
 }
 
 /**
@@ -1156,10 +1201,19 @@ function resolveVote(state: GameState): GameState {
   }
   log.push({ type: "lynch", round: state.round, playerId: lynchedId });
   const events: AnnouncementEvent[] = [{ t: "votedOut", playerId: lynchedId }];
+  // Anyone who's been after them has won, whatever happens next.
+  const settled = living(state).filter((p) => isGrudge(p) && !state.used[p.id] && state.grudges?.[p.id] === lynchedId);
+  const used = { ...state.used };
+  const notices: GameState["notices"] = {};
+  for (const p of settled) {
+    used[p.id] = true;
+    notices[p.id] = { grudgeSettled: true };
+  }
+  state = { ...state, used };
   // A lynched Tanner wins outright, before any Hunter shot or team check.
   if (lynched.roleId && getRole(lynched.roleId).winsIfLynched) {
     const { players } = markDead(state.players, [lynchedId]);
-    return announce({ ...state, players, log }, "vote", events, lynchedId);
+    return announce({ ...state, players, log, notices }, "vote", events, lynchedId);
   }
   const { players, deadShooters } = markDead(state.players, [lynchedId]);
   // A lynched Hunter fires at last night's pick.
@@ -1168,10 +1222,13 @@ function resolveVote(state: GameState): GameState {
   // privately (this morning's news is old by now).
   const promotion = promoteSuccessors(afterShots);
   witnessClears(state, promotion.players, events, log, state.round);
-  const notices: GameState["notices"] = {};
   for (const id of promotion.promoted)
     notices[id] = { roleId: promotion.players.find((p) => p.id === id)!.roleId!, promoted: true };
-  return announce({ ...state, players: promotion.players, log, notices }, "vote", events);
+  // A dying shot can take out the player a Grudge was after.
+  const grudges = findGrudges(promotion.players, state.grudges ?? {}, used, state.seed, state.round);
+  for (const p of promotion.players)
+    if (p.alive && isGrudge(p) && grudges[p.id] !== state.grudges?.[p.id]) notices[p.id] = { newGrudge: true };
+  return announce({ ...state, players: promotion.players, log, notices, grudges }, "vote", events);
 }
 
 function finish(state: GameState, winner: Team, soloWinnerId: PlayerId | null = null): GameState {

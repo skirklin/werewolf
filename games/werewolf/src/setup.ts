@@ -1,4 +1,4 @@
-import type { Balance, GameConfig, Player, RoleSelection } from "./types.js";
+import type { Balance, GameConfig, Player, RoleDef, RoleSelection } from "./types.js";
 import { getRole, isWolf, onWolfTeam, poolEligibleRoles, VILLAGER_ROLE_ID } from "./roles.js";
 import { shuffle, makeRng } from "@party/core";
 
@@ -118,11 +118,24 @@ function houseRuleBalance(config: GameConfig): number {
  * claim too many would expose a liar. Past the end, the last entry repeats.
  */
 const INFO_SURCHARGE = [0, 2, 3, 4];
-export function infoSurcharge(deck: readonly string[]): number {
-  const n = deck.filter((id) => getRole(id).info).length;
+/**
+ * The same for solo roles (the Tanner, the Poisoner, the Grudge): each one past
+ * the first leaves the village further short-handed. That makes several at once
+ * rarer, again without ruling it out.
+ */
+const SOLO_SURCHARGE = [0, -3, -5];
+
+/** The total surcharge on `n` roles of a kind. */
+function surcharge(steps: readonly number[], n: number): number {
   let sum = 0;
-  for (let i = 0; i < n; i++) sum += INFO_SURCHARGE[Math.min(i, INFO_SURCHARGE.length - 1)];
+  for (let i = 0; i < n; i++) sum += steps[Math.min(i, steps.length - 1)];
   return sum;
+}
+
+/** What a deck's stacked roles add to its balance, beyond their own weights. */
+export function stackingBalance(deck: readonly string[]): number {
+  const count = (pred: (r: RoleDef) => boolean) => deck.filter((id) => pred(getRole(id))).length;
+  return surcharge(INFO_SURCHARGE, count((r) => !!r.info)) + surcharge(SOLO_SURCHARGE, count((r) => r.team === "solo"));
 }
 
 /**
@@ -132,9 +145,9 @@ export function infoSurcharge(deck: readonly string[]): number {
  */
 const NO_INFO_KEPT = 0.2;
 
-/** A deck's balance: its roles' weights, the information surcharge and the house rules. Positive favors the village. */
+/** A deck's balance: its roles' weights, stacking and the house rules. Positive favors the village. */
 export function deckBalance(deck: readonly string[], config: GameConfig): number {
-  return deck.reduce((sum, id) => sum + getRole(id).weight, 0) + infoSurcharge(deck) + houseRuleBalance(config);
+  return deck.reduce((sum, id) => sum + getRole(id).weight, 0) + stackingBalance(deck) + houseRuleBalance(config);
 }
 
 /** The balance a pool deal aims for. */

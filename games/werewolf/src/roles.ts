@@ -153,6 +153,29 @@ export const ROLES: Record<string, RoleDef> = {
     blurb: "You can't stand this town. Your one goal: get voted out. Pull it off and you win — pettily, and all alone.",
     winsIfLynched: true,
   },
+  grudge: {
+    id: "grudge",
+    weight: -2,
+    autoFrom: 7,
+    name: "Grudge",
+    team: "solo",
+    emoji: "😤",
+    winsByGrudge: true,
+    blurb:
+      "Somebody here has wronged you, and you'll see them voted out. If the town does it while you're alive, you've won, whatever happens after. If they go some other way, you'll find someone new to resent.",
+  },
+  toughGuy: {
+    id: "toughGuy",
+    drunkMimicable: true,
+    weight: 3,
+    autoFrom: 6,
+    name: "Tough Guy",
+    team: "village",
+    emoji: "💪",
+    survivesFirstBite: true,
+    blurb:
+      "It takes more than one bite to put you down. The first time the wolves come for you, you sleep right through it and nobody tells you. The second time, you're supper.",
+  },
   prince: {
     id: "prince",
     drunkMimicable: true,

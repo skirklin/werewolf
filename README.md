@@ -68,7 +68,7 @@ Two ways to pick who's what, both fair:
 - **Role pool** *(default)* — list the roles you're willing to include (the pool
   can hold more roles than players). Each special is dealt at most once, or
   twice if the host allows two of the same role. Each extra role that tells
-  the village who somebody is costs more, so stacked games are rarer. The werewolf count comes from a team-ratio
+  the village who somebody is costs more, so stacked games are rarer (solo roles work the same way). The werewolf count comes from a team-ratio
   (Light / Standard / Heavy) so it always scales with the table.
 - **Exact counts** — set exactly how many of each role; villagers fill the rest.
 

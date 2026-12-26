@@ -340,6 +340,17 @@ export function InspectHistory({ view }: { view: PlayerView }) {
   );
 }
 
+/** For a Grudge: who they're after, kept in front of them all game. */
+export function GrudgeNote({ view }: { view: PlayerView }) {
+  if (!view.myGrudge) return null;
+  const target = <b>{nameOf(view.players, view.myGrudge.targetId)}</b>;
+  return (
+    <div className="card tight small center">
+      {view.myGrudge.settled ? <>😤 The town voted out {target}. You&apos;ve won.</> : <>😤 Get {target} voted out.</>}
+    </div>
+  );
+}
+
 /** Every pair this Detective has investigated. */
 export function DetectionHistory({ view }: { view: PlayerView }) {
   if (view.myDetections.length === 0) return null;
@@ -371,6 +382,7 @@ export function IdleNight({ view, send }: { view: PlayerView; send: Send }) {
         <h2>The village sleeps</h2>
         <p className="muted">Who do you suspect most? It's just for you and changes nothing, but every phone stays busy at night.</p>
       </div>
+      <GrudgeNote view={view} />
       <TargetGrid view={view} ids={view.idlePrompt!.targetIds} selected={picked} onPick={setPicked} />
       <button className="primary full lg" disabled={!picked} onClick={() => picked && send({ type: "nightIdle", targetId: picked })}>
         {picked ? `Suspect ${nameOf(view.players, picked)}` : "Pick someone"}
@@ -558,6 +570,10 @@ export function NoticeCard({ view, always = false }: { view: PlayerView; always?
           </div>
         )
       )}
+      {n.newGrudge && view.myGrudge && (
+        <div>😤 You've taken against <b>{nameOf(view.players, view.myGrudge.targetId)}</b>. Get the town to vote them out.</div>
+      )}
+      {n.grudgeSettled && <div>😤 That's your score settled. You've won, whoever else does.</div>}
       {n.packChanged && !n.infected && <div>🐺 Your pack changed in the night.</div>}
       {pack.length > 0 && (n.infected || n.packChanged || role) && (
         <div className="small">🐺 Your pack: <b>{pack.join(", ")}</b></div>
@@ -586,6 +602,7 @@ export function DayBoard({
       <ColdShoulderNote view={view} skipYou={silencedToday(view)} />
       <InspectHistory view={view} />
       <DetectionHistory view={view} />
+      <GrudgeNote view={view} />
       {view.config.chat !== false && <ChatPanel view={view} send={send} />}
       <PlayerList players={view.players} youId={view.you.id} showPresence={isHost} />
       <RolesInPlay view={view} />
@@ -803,7 +820,7 @@ export function GameOver({
   const soloRoleId = view.players.find((p) => p.id === view.soloWinnerId)?.roleId;
   const emoji = view.winner === "solo" ? (soloRoleId ? roleEmoji(soloRoleId) : "🃏") : view.winner === "village" ? "🎉" : "🐺";
   // Roles can move mid-game (swaps, infections); a player's final role decides their side.
-  const won = (p: PublicPlayer) => wonGame(p, view.winner, view.soloWinnerId);
+  const won = (p: PublicPlayer) => wonGame(p, view.winner, view.soloWinnerId, view.settledGrudges);
   return (
     <div className="stack">
       <div className="phase-banner">

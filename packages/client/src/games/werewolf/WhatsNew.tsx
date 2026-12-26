@@ -8,6 +8,8 @@ const CHANGELOG: { date: string; changes: string[] }[] = [
   {
     date: "2026-12-26",
     changes: [
+      "😤 New: the Grudge. They resent one player from the start, and win if the town votes that player out.",
+      "💪 New: the Tough Guy. The wolves' first attack on them fails, and nobody tells them it happened.",
       "🛡️ New: the Bodyguard. Each night they stand watch over a neighbor. If the wolves come for that neighbor, the Bodyguard dies in their place.",
       "🐾 New: the Wolf Seer. Each night they sniff out one player's true role, and even the pack isn't told what they found. If no other Werewolf is left, they take up the hunt.",
       "⚖️ Bigger villages were winning too easily. It's rarer now for many villagers to be able to learn who's who in the same game, and when they can, the wolves are stronger too.",
