@@ -1300,3 +1300,68 @@ describe("Witness", () => {
     expect(named.has("p0") || named.has("p2")).toBe(true); // sometimes a wolf
   });
 });
+
+// ---------------------------------------------------------------------------
+// Lycan
+// ---------------------------------------------------------------------------
+describe("Lycan", () => {
+  const inspectAs = (role: string) => {
+    let s = gameWith(["werewolf", role, "lycan", "villager", "villager"]);
+    s = reduce(s, { type: "startNight" });
+    s = reduce(s, { type: "nightChoice", actorId: "p1", targetId: "p2" });
+    return projectView(s, "p1").myInspects.at(-1)!.reveal;
+  };
+
+  it("reads as a werewolf to the Seer and the Aura Seer", () => {
+    expect(inspectAs("seer")).toBe("werewolf");
+    expect(inspectAs("auraSeer")).toBe("werewolf");
+  });
+
+  it("reads as the wolves' side to the Detective", () => {
+    const sameTeam = (aId: string, bId: string) => {
+      let s = gameWith(["werewolf", "detective", "lycan", "villager", "villager"]);
+      s = reduce(s, { type: "startNight" });
+      s = reduce(s, { type: "detectAction", actorId: "p1", aId, bId });
+      return projectView(s, "p1").myDetections.at(-1)!.sameTeam;
+    };
+    expect(sameTeam("p2", "p0")).toBe(true);
+    expect(sameTeam("p2", "p3")).toBe(false);
+  });
+
+  it("still reads as a werewolf from the grave", () => {
+    let s = gameWith(["werewolf", "gravedigger", "lycan", "villager", "villager"]);
+    s = { ...s, players: s.players.map((p) => (p.id === "p2" ? { ...p, alive: false } : p)) };
+    s = reduce(s, { type: "startNight" });
+    s = reduce(s, { type: "nightChoice", actorId: "p1", targetId: "p2" });
+    expect(projectView(s, "p1").myInspects.at(-1)!.reveal).toBe("werewolf");
+  });
+
+  it("knows what they are, but not the wolves — who don't know them and can eat them", () => {
+    let s = gameWith(["werewolf", "lycan", "villager", "villager", "villager"]);
+    s = reduce(s, { type: "startNight" });
+    expect(projectView(s, "p1").you.roleId).toBe("lycan");
+    expect(projectView(s, "p1").packmates).toEqual([]);
+    expect(projectView(s, "p1").nightPrompt).toBeNull(); // no hunting
+    expect(projectView(s, "p0").packmates).toEqual([]);
+    expect(projectView(s, "p0").players.find((p) => p.id === "p1")!.roleId).toBeNull();
+    s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p1" });
+    s = settleNight(s);
+    expect(alive(s, "p1")).toBe(false);
+    // A public reveal isn't a reading: the table learns the truth.
+    expect(projectView(s, "p2").players.find((p) => p.id === "p1")!.roleId).toBe("lycan");
+  });
+
+  it("counts and wins with the village", () => {
+    const s = gameWith(["werewolf", "lycan", "villager", "villager"]);
+    expect(checkWinner(s)).toBeNull(); // 1 wolf vs 3, not 2 vs 2
+    const wolfGone = { ...s, players: s.players.map((p) => (p.id === "p0" ? { ...p, alive: false } : p)) };
+    expect(checkWinner(wolfGone)).toBe("village");
+    expect(wonGame(wolfGone.players[1], "village", null)).toBe(true);
+    expect(wonGame(wolfGone.players[1], "werewolf", null)).toBe(false);
+  });
+
+  it("can't be a table's only wolf", () => {
+    const cfg: GameConfig = { ...exact(), selection: { mode: "exact", roleCounts: { lycan: 1 } } };
+    expect(validateConfig(cfg, 5)).toContainEqual({ message: "Need at least 1 werewolf." });
+  });
+});

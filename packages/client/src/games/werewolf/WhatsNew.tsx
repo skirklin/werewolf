@@ -6,6 +6,12 @@ import { useState } from "react";
  */
 const CHANGELOG: { date: string; changes: string[] }[] = [
   {
+    date: "2026-12-26",
+    changes: [
+      "🌕 New: the Lycan. A werewolf who wants nothing to do with it: they side with the village, but every power that looks into them finds a werewolf.",
+    ],
+  },
+  {
     date: "2026-12-24",
     changes: [
       "🤐 If the Gossip silences you, your whole screen turns a cold grey from dawn until the vote is over, so you can't miss it.",

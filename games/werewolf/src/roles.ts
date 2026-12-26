@@ -161,6 +161,18 @@ export const ROLES: Record<string, RoleDef> = {
     blurb:
       "You're on the village's side — for now. If the wolves ever sink their teeth into you, you won't die: you'll wake up one of them.",
   },
+  lycan: {
+    id: "lycan",
+    drunkMimicable: true,
+    weight: -1,
+    autoFrom: 7,
+    name: "Lycan",
+    team: "village",
+    emoji: "🌕",
+    readsAsWolf: true,
+    blurb:
+      "You're a werewolf, and you hate it. You've sworn off biting: no pack, no hunting, and you win with the village. But anyone who goes sniffing for wolves will find one in you, so good luck explaining yourself.",
+  },
   poisoner: {
     id: "poisoner",
     drunkMimicable: true,
@@ -289,10 +301,18 @@ export function onWolfTeam(roleId: string): boolean {
   return getRole(roleId).team === "werewolf";
 }
 
-/** A real werewolf, for the win check, the Aura Seer and the wolf count (not the Henchman). */
+/** A real werewolf, for the win check and the wolf count (not the Henchman, nor the Lycan). */
 export function isWolf(roleId: string): boolean {
   const role = getRole(roleId);
   return role.countsAsWolf ?? role.team === "werewolf";
+}
+
+/**
+ * The role a player's powers of detection find (Seer, Aura Seer, Detective,
+ * Gravedigger): the real one, except that a Lycan always looks like a Werewolf.
+ */
+export function apparentRole(roleId: string): string {
+  return getRole(roleId).readsAsWolf ? "werewolf" : roleId;
 }
 
 /**
