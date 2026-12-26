@@ -53,9 +53,23 @@ export const ROLES: Record<string, RoleDef> = {
       "A wolf with a deadly gift. Once per game, on a night of your choosing, pass your curse to a neighbor — at dawn they wake up furry and secretly join the pack, and you're found dead.",
     night: { kind: "convert", order: 12, canTargetSelf: false, once: true, optional: true },
   },
+  wolfSeer: {
+    id: "wolfSeer",
+    weight: -7,
+    autoFrom: 8,
+    name: "Wolf Seer",
+    team: "werewolf",
+    emoji: "🐾",
+    // The pack always has a killer: with no plain Werewolf left, they hunt instead.
+    succeeds: "werewolf",
+    blurb:
+      "The pack's nose for secrets. Each night, sniff out one player's true role. The pack never sees what you find; steering them by day is up to you. You leave the hunting to the others, but if no other Werewolf is left, you take it up yourself.",
+    night: { kind: "inspect", order: 19, canTargetSelf: false, reveal: "exactRole" },
+  },
   seer: {
     id: "seer",
     weight: 6,
+    info: true,
     autoFrom: 0,
     name: "Seer",
     team: "village",
@@ -67,6 +81,7 @@ export const ROLES: Record<string, RoleDef> = {
   auraSeer: {
     id: "auraSeer",
     weight: 4,
+    info: true,
     autoFrom: 7,
     name: "Aura Seer",
     team: "village",
@@ -86,6 +101,18 @@ export const ROLES: Record<string, RoleDef> = {
       "Each night, patch someone up (yourself counts) — but never the same patient two nights running. If the wolves come knocking, your patient just shrugs it off.",
     drunkMimicable: true,
     night: { kind: "protect", order: 30, canTargetSelf: true, noRepeat: true },
+  },
+  bodyguard: {
+    id: "bodyguard",
+    weight: 2,
+    autoFrom: 7,
+    name: "Bodyguard",
+    team: "village",
+    emoji: "🛡️",
+    blurb:
+      "Each night, stand watch over one neighbor. If the wolves come for them, they'll have to go through you: your neighbor lives, and you die in their place.",
+    drunkMimicable: true,
+    night: { kind: "protect", order: 31, canTargetSelf: false, takesTheBite: true },
   },
   hunter: {
     id: "hunter",
@@ -126,6 +153,29 @@ export const ROLES: Record<string, RoleDef> = {
     blurb: "You can't stand this town. Your one goal: get voted out. Pull it off and you win — pettily, and all alone.",
     winsIfLynched: true,
   },
+  grudge: {
+    id: "grudge",
+    weight: -2,
+    autoFrom: 7,
+    name: "Grudge",
+    team: "solo",
+    emoji: "😤",
+    winsByGrudge: true,
+    blurb:
+      "Somebody here has wronged you, and you'll see them voted out. If the town does it while you're alive, you've won, whatever happens after. If they go some other way, you'll find someone new to resent.",
+  },
+  toughGuy: {
+    id: "toughGuy",
+    drunkMimicable: true,
+    weight: 3,
+    autoFrom: 6,
+    name: "Tough Guy",
+    team: "village",
+    emoji: "💪",
+    survivesFirstBite: true,
+    blurb:
+      "It takes more than one bite to put you down. The first time the wolves come for you, you sleep right through it and nobody tells you. The second time, you're supper.",
+  },
   prince: {
     id: "prince",
     drunkMimicable: true,
@@ -141,6 +191,7 @@ export const ROLES: Record<string, RoleDef> = {
   apprenticeSeer: {
     id: "apprenticeSeer",
     weight: 4,
+    info: true,
     autoFrom: 7,
     name: "Apprentice Seer",
     team: "village",
@@ -165,7 +216,7 @@ export const ROLES: Record<string, RoleDef> = {
     id: "lycan",
     drunkMimicable: true,
     weight: -1,
-    autoFrom: 7,
+    autoFrom: 6,
     name: "Lycan",
     team: "village",
     emoji: "🌕",
@@ -226,6 +277,7 @@ export const ROLES: Record<string, RoleDef> = {
   detective: {
     id: "detective",
     weight: 4,
+    info: true,
     autoFrom: 7,
     name: "Detective",
     team: "village",
@@ -265,6 +317,7 @@ export const ROLES: Record<string, RoleDef> = {
     drunkMimicable: true,
     needsHiddenDeaths: true,
     weight: 3,
+    info: true,
     autoFrom: 7,
     name: "Gravedigger",
     team: "village",
@@ -278,6 +331,7 @@ export const ROLES: Record<string, RoleDef> = {
     id: "witness",
     drunkMimicable: true,
     weight: 2,
+    info: true,
     autoFrom: 6,
     name: "Witness",
     team: "village",

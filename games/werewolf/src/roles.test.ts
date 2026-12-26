@@ -1,9 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { castVotes, voteAll, settleVote, settleNight } from "./testutil.js";
 import type { GameState, Player, GameConfig } from "./types.js";
-import { reduce, createGame, checkWinner, wonGame, living, allVotesIn, validNightTargets, fabricatedInspect, fabricatedSameTeam, nightReadyToEnd, DRUNK_MIMIC_KINDS } from "./engine.js";
+import { reduce, createGame, checkWinner, wonGame, settledGrudges, living, allVotesIn, validNightTargets, fabricatedInspect, fabricatedSameTeam, nightReadyToEnd, DRUNK_MIMIC_KINDS } from "./engine.js";
 import { getRole } from "./roles.js";
 import { projectView, turnKey } from "./views.js";
+import { toGameRecord } from "./record.js";
 import { dealRoles, validateConfig, onlyRoles } from "./setup.js";
 import { mimicableRoleIds } from "./roles.js";
 import { makeRng } from "@party/core";
@@ -1467,5 +1468,214 @@ describe("Lycan", () => {
   it("can't be a table's only wolf", () => {
     const cfg: GameConfig = { ...exact(), selection: { mode: "exact", roleCounts: { lycan: 1 } } };
     expect(validateConfig(cfg, 5)).toContainEqual({ message: "Need at least 1 werewolf." });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Bodyguard
+// ---------------------------------------------------------------------------
+describe("Bodyguard", () => {
+  /** p0 wolf attacks `attack`; p1 Bodyguard watches `ward`; `more` adds other moves. */
+  const night = (s: GameState, attack: string, ward: string, more: (s: GameState) => GameState = (x) => x) => {
+    s = reduce(s, { type: "startNight" });
+    s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: attack });
+    s = reduce(s, { type: "nightChoice", actorId: "p1", targetId: ward });
+    return reduce(more(s), { type: "endNight" });
+  };
+  const table = (third: string) => gameWith(["werewolf", "bodyguard", third, "villager", "villager", "villager", "villager"]);
+
+  it("dies in place of whoever they watch — to the town, an ordinary kill", () => {
+    const s = night(table("villager"), "p2", "p2");
+    expect(alive(s, "p2")).toBe(true);
+    expect(alive(s, "p1")).toBe(false);
+    expect(s.announcement!.events).toEqual([{ t: "killed", playerId: "p1" }]);
+  });
+
+  it("announces the save too when the setup does", () => {
+    const base = table("villager");
+    const s = night({ ...base, config: { ...base.config, nightSummary: "detailed" } }, "p2", "p2");
+    expect(s.announcement!.events).toEqual([{ t: "saved", playerId: "p2" }, { t: "killed", playerId: "p1" }]);
+  });
+
+  it("does nothing if the wolves go elsewhere, and dies like anyone when they come for them", () => {
+    const elsewhere = night(table("villager"), "p3", "p2");
+    expect([alive(elsewhere, "p1"), alive(elsewhere, "p3")]).toEqual([true, false]);
+    expect(alive(night(table("villager"), "p1", "p2"), "p1")).toBe(false);
+  });
+
+  it("lives if a Doctor covers the same player, or covers them", () => {
+    for (const patient of ["p3", "p1"]) {
+      const s = night(table("doctor"), "p3", "p3", (x) => reduce(x, { type: "nightChoice", actorId: "p2", targetId: patient }));
+      expect([alive(s, "p1"), alive(s, "p3")]).toEqual([true, true]);
+    }
+  });
+
+  it("lives if a Ghost watches over the same player", () => {
+    const base = table("ghost");
+    const dead = { ...base, players: base.players.map((p) => (p.id === "p2" ? { ...p, alive: false } : p)) };
+    const s = night(dead, "p3", "p3", (x) => reduce(x, { type: "nightChoice", actorId: "p2", targetId: "p3" }));
+    expect([alive(s, "p1"), alive(s, "p3")]).toEqual([true, true]);
+  });
+
+  it("keeps a Cursed neighbor from turning", () => {
+    const s = night(table("cursed"), "p2", "p2");
+    expect(s.players[2].roleId).toBe("cursed");
+    expect(alive(s, "p1")).toBe(false);
+  });
+
+  it("can't stop the Witch's poison", () => {
+    const s = night(table("witch"), "p3", "p3", (x) => reduce(x, { type: "witchAction", actorId: "p2", heal: false, poisonTargetId: "p3" }));
+    expect([alive(s, "p1"), alive(s, "p3")]).toEqual([false, false]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Wolf Seer
+// ---------------------------------------------------------------------------
+describe("Wolf Seer", () => {
+  const sniff = (s: GameState) => reduce(reduce(s, { type: "startNight" }), { type: "nightChoice", actorId: "p1", targetId: "p2" });
+
+  it("learns an exact role, and nobody else hears it — not even the pack", () => {
+    const s = sniff(gameWith(["werewolf", "wolfSeer", "doctor", "henchman", "villager", "villager", "villager", "villager"]));
+    expect(projectView(s, "p1").myInspects).toMatchObject([{ targetId: "p2", reveal: "doctor" }]);
+    for (const other of ["p0", "p2", "p3", "p4"]) {
+      expect(projectView(s, other).myInspects).toEqual([]);
+      expect(JSON.stringify(projectView(s, other))).not.toContain('"reveal"');
+    }
+  });
+
+  it("knows the pack, and never sniffs its own", () => {
+    const s = reduce(gameWith(["werewolf", "wolfSeer", "doctor", "villager", "villager", "villager"]), { type: "startNight" });
+    expect(projectView(s, "p1").packmates).toEqual(["p0"]);
+    expect(validNightTargets(s, "p1").map((p) => p.id)).not.toContain("p0");
+  });
+
+  it("spiked, never 'finds' a wolf the pack doesn't know", () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = sniff({ ...gameWith(["werewolf", "wolfSeer", "villager", "villager", "villager", "villager"]), seed, drugged: ["p1"] });
+      expect(s.inspects.at(-1)!.reveal).not.toBe("werewolf");
+    }
+  });
+
+  it("takes up the hunt when the last Werewolf is gone", () => {
+    let s: GameState = { ...gameWith(["werewolf", "wolfSeer", "villager", "villager", "villager", "villager"]), phase: "dayDiscussion", round: 1 };
+    s = reduce(s, { type: "startVote" });
+    s = reduce(voteAll(s, (v) => (v === "p0" ? "p1" : "p0")), { type: "resolveVote" });
+    expect(s.announcement!.winner).toBeNull();
+    expect(s.players[1].roleId).toBe("werewolf");
+    expect(projectView(s, "p1").myNotice).toEqual({ roleId: "werewolf", promoted: true });
+    s = reduce(s, { type: "proceed" });
+    expect(projectView(s, "p1").nightPrompt).toMatchObject({ kind: "kill" });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tough Guy
+// ---------------------------------------------------------------------------
+describe("Tough Guy", () => {
+  const table = (extra: string[] = []) => gameWith(["werewolf", "toughGuy", "villager", "villager", "villager", "villager", ...extra]);
+  const bite = (s: GameState) => reduce(reduce(s, { type: "startNight" }), { type: "nightChoice", actorId: "p0", targetId: "p1" });
+
+  it("survives the first bite as a quiet night, untold, and dies to the second", () => {
+    let s = reduce(bite(table()), { type: "endNight" });
+    expect(alive(s, "p1")).toBe(true);
+    for (const id of ["p0", "p1", "p2"]) {
+      expect(projectView(s, id).announcement!.events).toEqual([{ t: "quiet" }]);
+      expect(projectView(s, id).myNotice).toBeNull();
+    }
+    s = reduce(s, { type: "proceed" });
+    s = settleVote(voteAll(reduce(s, { type: "startVote" }), () => null));
+    s = reduce(reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p1" }), { type: "endNight" });
+    expect(alive(s, "p1")).toBe(false);
+  });
+
+  it("keeps their toughness if a Doctor stopped the bite", () => {
+    const s = reduce(reduce(bite(table(["doctor"])), { type: "nightChoice", actorId: "p6", targetId: "p1" }), { type: "endNight" });
+    expect(alive(s, "p1")).toBe(true);
+    expect(s.used["p1"]).toBeFalsy();
+  });
+
+  it("isn't tough against the town's vote", () => {
+    let s: GameState = { ...table(), phase: "dayDiscussion", round: 1 };
+    s = reduce(voteAll(reduce(s, { type: "startVote" }), (v) => (v === "p1" ? "p0" : "p1")), { type: "resolveVote" });
+    expect(alive(s, "p1")).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Grudge
+// ---------------------------------------------------------------------------
+describe("Grudge", () => {
+  /** p1 is a Grudge after p2, on day 1. */
+  const table = (p2 = "villager"): GameState => ({
+    ...gameWith(["werewolf", "grudge", p2, "villager", "villager", "villager", "villager"]),
+    grudges: { p1: "p2" },
+    phase: "dayDiscussion",
+    round: 1,
+  });
+  const voteOut = (s: GameState, id: string) =>
+    reduce(voteAll(reduce(s, { type: "startVote" }), (v) => (v === id ? (id === "p0" ? "p1" : "p0") : id)), { type: "resolveVote" });
+  const won = (s: GameState, id: string, winner: "village" | "werewolf" | "solo") =>
+    wonGame(s.players.find((p) => p.id === id)!, winner, null, settledGrudges(s));
+
+  it("is dealt a target other than themselves, and only they see it", () => {
+    const players: Player[] = ["a", "b", "c", "d", "e"].map((id, i) => ({ id, name: id, roleId: null, alive: true, connected: true, isHost: i === 0 }));
+    const config = { ...exact(), selection: { mode: "exact" as const, roleCounts: { werewolf: 1, grudge: 1 } } };
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = reduce({ ...createGame("T", seed), players }, { type: "startGame", config });
+      const g = s.players.find((p) => p.roleId === "grudge")!.id;
+      expect(s.grudges![g]).toBeTruthy();
+      expect(s.grudges![g]).not.toBe(g);
+      for (const p of s.players) expect(projectView(s, p.id).myGrudge).toEqual(p.id === g ? { targetId: s.grudges![g], settled: false } : null);
+    }
+  });
+
+  it("wins once the town votes their target out, and the game goes on", () => {
+    let s = voteOut(table(), "p2");
+    expect(s.announcement!.winner).toBeNull();
+    expect(projectView(s, "p1").myNotice).toEqual({ grudgeSettled: true });
+    expect(projectView(s, "p0").settledGrudges).toEqual([]); // nobody else hears of it
+    expect(won(s, "p1", "village")).toBe(true);
+    s = { ...s, players: s.players.map((p) => (p.id === "p1" ? { ...p, alive: false } : p)) };
+    expect(won(s, "p1", "werewolf")).toBe(true); // dying later doesn't undo it
+  });
+
+  it("doesn't win with either side otherwise, nor if they died first", () => {
+    expect(won(voteOut(table(), "p3"), "p1", "village")).toBe(false);
+    const dead = table();
+    const s = voteOut({ ...dead, players: dead.players.map((p) => (p.id === "p1" ? { ...p, alive: false } : p)) }, "p2");
+    expect(won(s, "p1", "village")).toBe(false);
+  });
+
+  it("doesn't win when a Prince is spared, but does alongside a Tanner", () => {
+    expect(won(voteOut(table("prince"), "p2"), "p1", "village")).toBe(false);
+    const s = voteOut(table("tanner"), "p2");
+    expect(s.announcement).toMatchObject({ winner: "solo", soloWinnerId: "p2" });
+    expect(won(s, "p1", "solo")).toBe(true);
+  });
+
+  it("finds someone new when their target dies in the night, and is told at dawn", () => {
+    let s = reduce({ ...table(), phase: "roleReveal", round: 0 }, { type: "startNight" });
+    s = reduce(reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p2" }), { type: "endNight" });
+    const target = projectView(s, "p1").myGrudge!.targetId;
+    expect(["p1", "p2"]).not.toContain(target);
+    expect(projectView(s, "p1").myNotice).toEqual({ newGrudge: true });
+  });
+
+  it("swapped to a new player, never leaves them resenting themselves", () => {
+    let s = reduce({ ...gameWith(["werewolf", "grudge", "villager", "troublemaker", "villager", "villager"]), grudges: { p1: "p2" } }, { type: "startNight" });
+    s = reduce(reduce(s, { type: "swapAction", actorId: "p3", aId: "p1", bId: "p2" }), { type: "endNight" });
+    expect(s.players[2].roleId).toBe("grudge");
+    expect(projectView(s, "p2").myGrudge!.targetId).not.toBe("p2");
+    expect(projectView(s, "p1").myGrudge).toBeNull();
+  });
+
+  it("is credited in the game's record", () => {
+    let s = voteOut(table(), "p2");
+    s = settleNight(reduce(s, { type: "proceed" }));
+    s = reduce(voteOut(s, "p0"), { type: "proceed" });
+    expect(s.phase).toBe("gameOver");
+    expect(toGameRecord({ ...s, dealtRoles: s.players.map((p) => p.roleId!) }, "online")!.seats[1]).toMatchObject({ dealt: "grudge", won: true });
+    expect(projectView(s, "p0").settledGrudges).toEqual(["p1"]);
   });
 });

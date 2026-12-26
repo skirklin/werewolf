@@ -293,6 +293,15 @@ export function RoleCard({ view }: { view: PlayerView }) {
       <div className="rname">{role.name}</div>
       <div className={`team ${role.team}`}>{role.team}</div>
       <div className="blurb">{role.blurb}</div>
+      {view.myGrudge && (
+        <div className="small" style={{ marginTop: 14 }}>
+          {view.myGrudge.settled ? (
+            <>😤 The town voted out <b>{nameOf(view.players, view.myGrudge.targetId)}</b>. You&apos;ve won.</>
+          ) : (
+            <>😤 Get them voted out: <b>{nameOf(view.players, view.myGrudge.targetId)}</b></>
+          )}
+        </div>
+      )}
       {view.packmates.length > 0 && (
         <div className="small" style={{ marginTop: 14 }}>
           🐺 Your pack: <b>{packNames(view).join(", ")}</b>

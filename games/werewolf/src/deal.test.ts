@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { makeRng } from "@party/core";
-import { dealRoles, recommendedConfig, rolePool } from "./setup.js";
-import { poolEligibleRoles } from "./roles.js";
+import { dealRoles, onlyRoles, recommendedConfig, rolePool } from "./setup.js";
+import { getRole, isWolf, poolEligibleRoles } from "./roles.js";
 import type { Balance, GameConfig, Player } from "./types.js";
 
 /**
@@ -53,5 +53,46 @@ describe("every role can be dealt", () => {
       .filter((role) => (shares(setup("even", { [role.id]: true }), 7)[role.id] ?? 0) < MIN_SHARE)
       .map((role) => role.id);
     expect(missing).toEqual([]);
+  });
+});
+
+describe("no deal hands the village the game", () => {
+  const decks = (n: number, config: GameConfig) =>
+    Array.from({ length: DEALS }, (_, i) => dealRoles(seats(n), config, makeRng(i + 1)).map((p) => p.roleId!));
+
+  it("makes stacked information rare at 9 players, but never rules it out", () => {
+    const info = decks(9, setup("even")).map((deck) => deck.filter((id) => getRole(id).info).length);
+    const share = (k: number) => info.filter((n) => n >= k).length / info.length;
+    expect(share(3)).toBeGreaterThan(0.02); // no cap for players to count claims against
+    expect(share(3)).toBeLessThan(0.25);
+  });
+
+  it("nearly always deals some way to learn something, but never promises it", () => {
+    for (const n of [6, 7, 9]) {
+      const none = Array.from({ length: 600 }, (_, i) => dealRoles(seats(n), setup("even"), makeRng(i + 1))).filter(
+        (dealt) => !dealt.some((p) => getRole(p.roleId!).info)
+      ).length;
+      expect(none / 600).toBeLessThan(0.15);
+      expect(none).toBeGreaterThan(0);
+    }
+  });
+
+  it("seldom deals two solo roles together, but can", () => {
+    const two = Array.from({ length: 600 }, (_, i) => dealRoles(seats(9), setup("even"), makeRng(i + 1))).filter(
+      (dealt) => dealt.filter((p) => getRole(p.roleId!).team === "solo").length >= 2
+    ).length;
+    expect(two / 600).toBeLessThan(0.15);
+    expect(two).toBeGreaterThan(0);
+  });
+
+  it("still deals from a pool with no information roles", () => {
+    const config = setup("even");
+    config.selection = { mode: "pool", overrides: onlyRoles(["doctor", "hunter"]) };
+    expect(dealRoles(seats(7), config, makeRng(1))).toHaveLength(7);
+  });
+
+  it("always deals at least two real wolves from 9 players, Henchman or not", () => {
+    for (let n = 9; n <= 16; n++)
+      for (const deck of decks(n, setup("even", { henchman: true }))) expect(deck.filter(isWolf).length).toBeGreaterThanOrEqual(2);
   });
 });

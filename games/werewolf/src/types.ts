@@ -45,6 +45,8 @@ export interface NightAbility {
   noRepeat?: boolean;
   /** May be held for a later night ("Not tonight"). */
   optional?: boolean;
+  /** For `protect` roles: the protector dies in the target's place (the Bodyguard). */
+  takesTheBite?: boolean;
   /** Members act together and know each other (werewolves). */
   group?: boolean;
   /** May the actor target themselves? */
@@ -71,6 +73,12 @@ export interface RoleDef {
    * and a Werewolf −6. The dealer aims a deck's total at the chosen balance.
    */
   weight: number;
+  /**
+   * Tells the village who somebody is. Hard facts compound when players compare
+   * them, so each one adds more to a deck's balance than the last (see
+   * stackingBalance).
+   */
+  info?: boolean;
   /** One-line description shown on the role-reveal screen. */
   blurb: string;
   /** Emoji used as the role's avatar in the UI. */
@@ -95,7 +103,7 @@ export interface RoleDef {
   sparedOnFirstVote?: boolean;
   /** Bitten by the wolves, this player turns into a Werewolf instead of dying (the Cursed). */
   turnsWhenBitten?: boolean;
-  /** Becomes this role once nobody alive holds it (the Apprentice Seer takes over as Seer). */
+  /** Becomes this role once nobody alive holds it (the Apprentice Seer takes over as Seer, the Wolf Seer as Werewolf). */
   succeeds?: string;
   /**
    * At a tie with the wolves, whether this living player could still break it
@@ -107,6 +115,13 @@ export interface RoleDef {
   winsBySurviving?: boolean;
   /** A solo role that wins immediately if the town votes to eliminate them (Tanner). */
   winsIfLynched?: boolean;
+  /**
+   * Wins alongside whoever wins, once the town votes out the player they
+   * resent (GameState.grudges) while they're alive (the Grudge).
+   */
+  winsByGrudge?: boolean;
+  /** The wolves' first attack on this player fails, silently (the Tough Guy). */
+  survivesFirstBite?: boolean;
   /** This role can be secretly impersonated by the Drunk (its power does nothing). */
   drunkMimicable?: boolean;
   /**
@@ -288,6 +303,10 @@ export interface Notice {
   packChanged?: boolean;
   /** You've taken over a role whose last holder is gone (Apprentice Seer → Seer). */
   promoted?: boolean;
+  /** You resent someone new (your last target died some other way, or the role is new to you). */
+  newGrudge?: boolean;
+  /** The town voted out the player you resent: you've won. */
+  grudgeSettled?: boolean;
 }
 
 /** How each voter voted in one day's ballot (null = abstained). Public. */
@@ -353,10 +372,13 @@ export interface GameState {
   drugged: PlayerId[];
   /**
    * Per-player: their one-time power is spent (the Medium's raise, the
-   * Troublemaker's swap, the Infector's bite, the Prince's reprieve). Travels
+   * Troublemaker's swap, the Infector's bite, the Prince's reprieve, the Tough
+   * Guy's first bite, a Grudge's win). Travels
    * with the role on a swap.
    */
   used: Record<PlayerId, boolean>;
+  /** Per-Grudge: who they resent. Travels with the role on a swap. Absent in games from before the role. */
+  grudges?: Record<PlayerId, PlayerId>;
   /** Per-Drunk: the role they've been dealt to secretly impersonate. */
   drunkDisguise: Record<PlayerId, string>;
   /**

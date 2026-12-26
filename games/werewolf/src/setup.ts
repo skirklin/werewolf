@@ -1,4 +1,4 @@
-import type { Balance, GameConfig, Player, RoleSelection } from "./types.js";
+import type { Balance, GameConfig, Player, RoleDef, RoleSelection } from "./types.js";
 import { getRole, isWolf, onWolfTeam, poolEligibleRoles, VILLAGER_ROLE_ID } from "./roles.js";
 import { shuffle, makeRng } from "@party/core";
 
@@ -108,9 +108,46 @@ function houseRuleBalance(config: GameConfig): number {
   );
 }
 
-/** A deck's balance: its roles' weights plus the house rules. Positive favors the village. */
+/**
+ * What each information role (RoleDef.info) adds to a deck's balance on top of
+ * its own weight: nothing for the first, then more each time, because facts
+ * compound when players compare them. In the first 33 recorded games the village won all 7
+ * where three were dealt, and about half of the rest.
+ *
+ * Points rather than a cap on purpose: a cap would be public knowledge, and one
+ * claim too many would expose a liar. Past the end, the last entry repeats.
+ */
+const INFO_SURCHARGE = [0, 2, 3, 4];
+/**
+ * The same for solo roles (the Tanner, the Poisoner, the Grudge): each one past
+ * the first leaves the village further short-handed. That makes several at once
+ * rarer, again without ruling it out.
+ */
+const SOLO_SURCHARGE = [0, -3, -5];
+
+/** The total surcharge on `n` roles of a kind. */
+function surcharge(steps: readonly number[], n: number): number {
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += steps[Math.min(i, steps.length - 1)];
+  return sum;
+}
+
+/** What a deck's stacked roles add to its balance, beyond their own weights. */
+export function stackingBalance(deck: readonly string[]): number {
+  const count = (pred: (r: RoleDef) => boolean) => deck.filter((id) => pred(getRole(id))).length;
+  return surcharge(INFO_SURCHARGE, count((r) => !!r.info)) + surcharge(SOLO_SURCHARGE, count((r) => r.team === "solo"));
+}
+
+/**
+ * The share of decks with no information role at all that the dealer keeps.
+ * Nearly every game should have some way to learn something, but a table that
+ * could count on it would know a lone claim is true.
+ */
+const NO_INFO_KEPT = 0.2;
+
+/** A deck's balance: its roles' weights, stacking and the house rules. Positive favors the village. */
 export function deckBalance(deck: readonly string[], config: GameConfig): number {
-  return deck.reduce((sum, id) => sum + getRole(id).weight, 0) + houseRuleBalance(config);
+  return deck.reduce((sum, id) => sum + getRole(id).weight, 0) + stackingBalance(deck) + houseRuleBalance(config);
 }
 
 /** The balance a pool deal aims for. */
@@ -175,21 +212,28 @@ function balancedDecks(config: GameConfig, playerCount: number, rng: () => numbe
   const pool = rolePool(sel, playerCount, config.revealRoleOnDeath);
   const { wolfSpecials, restPool } = splitPool(poolCards(pool, config));
   const wolves = werewolfRange(sel, playerCount);
+  const fewestRealWolves = Math.min(wolves.min, Math.max(1, maxWolfTeam(playerCount) - 1));
+  const poolHasInfo = restPool.some((id) => getRole(id).info);
   const target = balanceTarget(sel);
   const randInt = (lo: number, hi: number) => lo + Math.floor(rng() * (hi - lo + 1));
   const decks: { deck: string[]; off: number }[] = [];
   for (let i = 0; i < CANDIDATE_DECKS; i++) {
     const wolfCount = randInt(wolves.min, wolves.max);
     const restSeats = Math.max(0, playerCount - wolfCount);
-    const k = Math.min(restPool.length, restSeats);
     // Always at least one plain Werewolf, so the pack has a killer.
     const nWolfSpecials = randInt(0, Math.min(wolfSpecials.length, Math.max(0, wolfCount - 1)));
+    const drawn = shuffle(wolfSpecials, rng).slice(0, nWolfSpecials);
+    // A Henchman joins the pack rather than thinning it: the town only has to
+    // find the real wolves, and one of those is too easy to catch at a big table.
+    if (wolfCount - drawn.filter((id) => !isWolf(id)).length < fewestRealWolves) continue;
+    const rest = shuffle(restPool, rng).slice(0, restSeats);
     const deck = [
-      ...shuffle(wolfSpecials, rng).slice(0, nWolfSpecials),
+      ...drawn,
       ...Array<string>(wolfCount - nWolfSpecials).fill("werewolf"),
-      ...shuffle(restPool, rng).slice(0, k),
-      ...Array<string>(restSeats - k).fill(VILLAGER_ROLE_ID),
+      ...rest,
+      ...Array<string>(restSeats - rest.length).fill(VILLAGER_ROLE_ID),
     ];
+    if (poolHasInfo && !deck.some((id) => getRole(id).info) && rng() >= NO_INFO_KEPT) continue;
     decks.push({ deck, off: Math.abs(deckBalance(deck, config) - target) });
   }
   const bar = Math.max(Math.min(...decks.map((d) => d.off)), BALANCE_TOLERANCE);

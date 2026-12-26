@@ -1,6 +1,6 @@
 import type { GameState, LogEntry, PlayerId, Team } from "./types.js";
 import { ROLES } from "./roles.js";
-import { wonGame } from "./engine.js";
+import { settledGrudges, wonGame } from "./engine.js";
 
 /**
  * The anonymous record of a finished game, kept so we can answer questions like
@@ -93,6 +93,7 @@ export function toGameRecord(state: GameState, mode: GameMode): GameRecord | nul
   const said = new Map<PlayerId, number>();
   for (const msg of state.chat) said.set(msg.playerId, (said.get(msg.playerId) ?? 0) + 1);
 
+  const settled = settledGrudges(state);
   const seats: SeatRecord[] = state.players.map((p, i) => {
     const final = p.roleId ?? "villager";
     return {
@@ -100,7 +101,7 @@ export function toGameRecord(state: GameState, mode: GameMode): GameRecord | nul
       final,
       disguise: state.dealtDisguises[p.id] ?? null,
       survived: p.alive,
-      won: wonGame(p, winner, state.soloWinnerId),
+      won: wonGame(p, winner, state.soloWinnerId, settled),
       agent: null, // the arena labels its own seats after the fact
       said: said.get(p.id) ?? 0,
     };

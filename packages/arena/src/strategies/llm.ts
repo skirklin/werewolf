@@ -238,6 +238,12 @@ export class LlmStrategy implements Strategy {
       });
       parts.push(`What you have seen yourself (nobody else knows this): ${reads.join("; ")}.`);
     }
+    if (view.myGrudge)
+      parts.push(
+        view.myGrudge.settled
+          ? "The town voted out the player you resent, so you have already won."
+          : `You win if the town votes out ${nameOf(view, view.myGrudge.targetId)} while you are alive.`
+      );
     if (view.myDetections.length) {
       const reads = view.myDetections.map(
         (d) =>

@@ -115,6 +115,7 @@ export class HeuristicStrategy implements Strategy {
       } else {
         if (wolves.has(id)) score += 100; // a confirmed wolf outranks everything
         if (clear.has(id)) score -= 50;
+        if (view.myGrudge && !view.myGrudge.settled && view.myGrudge.targetId === id) score += 200;
       }
       // Follow the room a little: piling on is how villages actually win.
       score += (view.voteTally[id] ?? 0) * 0.5;
