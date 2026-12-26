@@ -26,6 +26,12 @@ export interface RoomInfo {
   config: unknown;
 }
 
+/** A browser's push subscription, as `PushSubscription.toJSON()` gives it. */
+export interface PushSubscriptionInfo {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
 /** Messages a device sends. */
 export type ClientMessage =
   /**
@@ -45,6 +51,8 @@ export type ClientMessage =
   | { type: "playAgain" }
   /** Leaving on purpose (not just a dropped connection): frees a lobby seat. */
   | { type: "leave" }
+  /** Where to reach this player's phone when it's their turn; null to stop. */
+  | { type: "pushSubscribe"; subscription: PushSubscriptionInfo | null }
   | { type: "act"; action: unknown };
 
 /** Messages the server sends. `View` is the game's per-seat view. */

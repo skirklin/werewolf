@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ROLES, allowsRepeats, type Phase, type PlayerView, type PublicPlayer, type LogEntry, type VoteRecord } from "@party/werewolf";
+import { ROLES, allowsRepeats, turnKey, type Phase, type PlayerView, type PublicPlayer, type LogEntry, type VoteRecord } from "@party/werewolf";
 
 type Named = { id: string; name: string };
 
@@ -60,20 +60,6 @@ export function useSilencedTheme(silenced: boolean) {
       delete document.body.dataset.silenced;
     };
   }, [silenced]);
-}
-
-/**
- * What this player is being asked to do right now, as a key that changes with
- * each new ask, or null. At night it's the same for everyone alive: powers and
- * decoys alike get a prompt at nightfall, so a buzz heard across the table
- * says nothing about who holds a power. (Reading a result isn't a new ask.)
- */
-export function turnKey(view: PlayerView): string | null {
-  if (!view.you.alive) return null;
-  if (view.phase === "night") return view.nightPrompt || view.idlePrompt ? `night ${view.round}` : null;
-  if (view.phase === "dayDiscussion" || view.phase === "dayVote")
-    return view.voteTurn === view.you.id ? `${view.phase} ${view.round}` : null;
-  return null;
 }
 
 /**

@@ -54,6 +54,12 @@ export interface GameModule<Config = unknown, State = unknown, View = unknown> {
   isOver(state: State): boolean;
   /** Told when presence or the host changes mid-game, for games that show it. */
   roster?(state: State, roster: readonly RosterEntry[]): State;
+  /**
+   * What this seat is being asked to do right now, or null. When its `key`
+   * changes the platform may notify that player's phone. It can be read (and
+   * heard) by whoever sits next to them, so it must give nothing away.
+   */
+  nudge?(state: State, seatId: string): Nudge | null;
   /** An anonymous record of a finished game, for games that keep stats. */
   record?(state: State): unknown;
   /**
@@ -63,6 +69,13 @@ export interface GameModule<Config = unknown, State = unknown, View = unknown> {
    * (a new required field, a renamed one). Absent counts as 0.
    */
   stateVersion?: number;
+}
+
+/** One ask of one player: a new `key` is a new ask. */
+export interface Nudge {
+  key: string;
+  title: string;
+  body: string;
 }
 
 /** A module with its types erased, as the platform holds it. */

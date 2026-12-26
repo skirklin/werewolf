@@ -11,6 +11,7 @@ const CHANGELOG: { date: string; changes: string[] }[] = [
       "👯 New option for the host: allow two of the same role. Two Seers, two Hunters, even two Drunks. It starts switched off.",
       "🌅 The day starts by itself. Once everyone has finished the night, the morning's news is on every screen, with nothing to tap.",
       "⚡ Your screen flashes when it's your turn to vote, and Android phones buzz too. When night falls it happens to every living player, so it gives nothing away.",
+      "🔔 Turn on alerts in the lobby and your phone tells you when it's your turn, even when it's locked. On iPhone, add the game to your Home Screen first.",
       "📜 The story so far — who died, who was voted out and who voted for whom — is now at the bottom of every screen, day and night. No tapping to open it.",
     ],
   },

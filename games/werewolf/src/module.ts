@@ -4,7 +4,7 @@ import type { PlayerView } from "./views.js";
 import type { WerewolfAction } from "./protocol.js";
 import { createGame, reduce, nightReadyToEnd, wakeTown, allVotesIn, leaderId, type Action } from "./engine.js";
 import { validateConfig } from "./setup.js";
-import { projectView } from "./views.js";
+import { projectView, turnKey } from "./views.js";
 import { toGameRecord, type GameRecord } from "./record.js";
 
 /**
@@ -60,6 +60,17 @@ export const werewolfModule: GameModule<GameConfig, GameState, PlayerView> & {
   },
 
   view: (state, seatId) => projectView(state, seatId),
+
+  // The same words for everyone at night: a lock screen is easy to read over a shoulder.
+  nudge(state, seatId) {
+    const view = projectView(state, seatId);
+    const key = turnKey(view);
+    if (!key) return null;
+    if (view.phase === "night") return { key, title: "🌙 Night falls", body: "Open the game and take your turn." };
+    return view.phase === "dayVote"
+      ? { key, title: "🗳️ Your turn to vote", body: "The town is waiting on you." }
+      : { key, title: "☀️ You vote first today", body: "Cast your vote when the talking's done." };
+  },
 
   isOver: (state) => state.phase === "gameOver",
 

@@ -1,6 +1,6 @@
-import type { PlayerView, WerewolfAction } from "@party/werewolf";
+import { turnKey, type PlayerView, type WerewolfAction } from "@party/werewolf";
 import type { TableProps } from "../../shell/game.js";
-import { RoleCard, RolesInPlay, TimeBadge, TownNews, StorySoFar, useTimeTheme, useDeadTheme, useSilencedTheme, silencedToday, turnKey, useTurnBuzz, nameOf } from "./ui.js";
+import { RoleCard, RolesInPlay, TimeBadge, TownNews, StorySoFar, useTimeTheme, useDeadTheme, useSilencedTheme, silencedToday, useTurnBuzz, nameOf } from "./ui.js";
 import {
   NightAction, NightResult, IdleNight, AnnouncementScreen, MorningNews, DayBoard, VoteAction, VoteOrder, InspectHistory,
   DetectionHistory, ChatPanel, GameOver, PlayerList, type Send,
