@@ -206,7 +206,7 @@ export const ROLES: Record<string, RoleDef> = {
     team: "village",
     emoji: "🎭",
     blurb:
-      "A quiet agent of chaos with one trick per game: on a night of your choosing, secretly swap two players' roles. The swap lands at dawn — they wake up as someone new and never know.",
+      "A quiet agent of chaos with one trick per game: on a night of your choosing, secretly swap two players' roles. They wake up as someone new. But wolves and their helpers can't be swapped: pick one and nothing happens, your trick is spent, and nobody tells you.",
     drunkMimicable: true,
     night: { kind: "swap", order: 40, once: true, optional: true },
   },

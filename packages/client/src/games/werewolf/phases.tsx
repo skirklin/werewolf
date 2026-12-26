@@ -195,7 +195,7 @@ function SwapPanel({
       <div className="phase-banner">
         <div className="big">🎭</div>
         <h2>Troublemaker</h2>
-        <p className="muted">You get one swap a game. Pick two players to trade roles at dawn, or save it.</p>
+        <p className="muted">You get one swap a game. Pick two players to trade roles at dawn, or save it. If either is on the wolves' side, nothing happens.</p>
       </div>
       <TargetGrid view={view} ids={view.nightPrompt!.targetIds} selected={null} onPick={toggle} multi={picked} />
       <button className="primary full lg" disabled={picked.length !== 2} onClick={() => onSubmit(picked[0], picked[1])}>
