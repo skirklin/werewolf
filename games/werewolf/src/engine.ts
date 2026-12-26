@@ -6,6 +6,7 @@ import type {
   NightStep,
   NightSubmission,
   NightActionKind,
+  NightAbility,
   Team,
   GameConfig,
   Announcement,
@@ -113,10 +114,14 @@ export function wonGame(
   return winner === "solo" ? p.id === soloWinnerId : role.team === winner;
 }
 
-/** Whether every actor in every night step has submitted a choice. */
+/**
+ * Whether every living actor in every night step has submitted a choice. The
+ * dead (a Ghost) may act until then, but the night never waits for them: they
+ * may well have put their phone down.
+ */
 export function allNightStepsDone(state: GameState): boolean {
   if (!state.night) return false;
-  return state.night.steps.every((s) => s.done);
+  return state.night.steps.every((s) => s.actorIds.every((id) => id in s.subs || !playerById(state, id)?.alive));
 }
 
 /** Night kinds that hand the actor a private result they must read before dawn. */
@@ -152,15 +157,21 @@ export function nightReadyToEnd(state: GameState): boolean {
   );
 }
 
+/** Whether a player is on the right side of the grave to use this power. */
+function awake(p: Player, ability: NightAbility): boolean {
+  return p.alive !== !!ability.whenDead;
+}
+
 /**
  * Who an actor's night power can pick — the one place that decides it, for
  * every kind. Uses the effective (possibly disguised) role.
  */
 export function validNightTargets(state: GameState, actorId: PlayerId): Player[] {
   const roleId = effectiveRoleId(state, actorId);
-  if (!playerById(state, actorId)?.alive || !roleId) return [];
+  const actor = playerById(state, actorId);
+  if (!actor || !roleId) return [];
   const ability = getRole(roleId).night;
-  if (!ability) return [];
+  if (!ability || !awake(actor, ability)) return [];
   // The Medium and the Gravedigger call on the dead; every other power picks among the living.
   const candidates = ability.targetsDead ? state.players.filter((p) => !p.alive) : living(state);
   // A grave already dug has nothing more to give.
@@ -380,18 +391,18 @@ function startGame(state: GameState, config: GameConfig): GameState {
   };
 }
 
-/** Build the ordered night steps from the living players' roles. */
+/** Build the ordered night steps from the players' roles: the living's, and any that work from the grave. */
 function beginNight(state: GameState): GameState {
   const round = state.round + 1;
   // Group by EFFECTIVE role, so a Drunk wakes with (and alongside) the role it
   // impersonates. Its action comes to nothing (see isPowerless). A group (the
   // pack) never sees a Drunk among it, though: it hunts in a step of its own.
   const byRole = new Map<string, { roleId: string; actorIds: PlayerId[] }>();
-  for (const p of living(state)) {
+  for (const p of state.players) {
     const roleId = effectiveRoleId(state, p.id);
     if (!roleId) continue;
     const ability = getRole(roleId).night;
-    if (!ability) continue;
+    if (!ability || !awake(p, ability)) continue;
     // Peaceful first night: no killing at all, so the wolves and the Witch sleep.
     if ((ability.kind === "kill" || ability.kind === "witch") && round === 1 && state.config.peacefulFirstNight) continue;
     // A spent one-time power sleeps through; so does one with nothing to work on.
@@ -435,9 +446,8 @@ function beginNight(state: GameState): GameState {
 /** The step `actorId` takes tonight (of `kind`, if given), checked still open. */
 function openStep(state: GameState, actorId: PlayerId, kind?: NightActionKind): NightStep {
   assert(state.phase === "night" && state.night, "It isn't night.");
-  assert(playerById(state, actorId)?.alive, "The dead don't act.");
   const step = state.night.steps.find((s) => s.actorIds.includes(actorId) && (!kind || s.kind === kind));
-  assert(step, "You have nothing to do tonight.");
+  assert(step, playerById(state, actorId)?.alive ? "You have nothing to do tonight." : "The dead don't act.");
   assert(!step.done, "You've already made your move tonight.");
   return step;
 }

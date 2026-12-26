@@ -84,7 +84,7 @@ export function StatsPage({ onExit }: { onExit: () => void }) {
           <div className="card stack">
             <b>Odds and ends</b>
             <Row label="🩹 Saves that landed" value={stats.saves} />
-            <Row label="👻 Raised from the dead" value={stats.raises} />
+            <Row label="✨ Raised from the dead" value={stats.raises} />
             <Row label="🕊️ Games with a peaceful first night" value={stats.options.peacefulFirstNight} />
             <Row label="💀 Games revealing roles on death" value={stats.options.revealRoleOnDeath} />
             <Row label="📢 Games with the chattier night recap" value={stats.options.detailedSummary} />

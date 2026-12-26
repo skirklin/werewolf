@@ -60,6 +60,13 @@ const NIGHT_PROMPT: Record<string, string> = {
   block: "Whose supper do you spike? Their power fails tomorrow night. Not the same person two nights running",
 };
 
+/** Roles whose power reads differently from the rest of its kind. */
+const NIGHT_VERB_BY_ROLE: Record<string, string> = { gravedigger: "Dig up", ghost: "Watch over" };
+const NIGHT_PROMPT_BY_ROLE: Record<string, string> = {
+  gravedigger: "Choose a grave to dig up",
+  ghost: "You're dead, but not done. Who do you keep safe from the wolves tonight? Not the same person two nights running",
+};
+
 /** The acting player's night UI, online and pass-the-device. Assumes view.nightPrompt is present. */
 export function NightAction({ view, send }: { view: PlayerView; send: Send }) {
   const prompt = view.nightPrompt!;
@@ -90,7 +97,7 @@ function TargetNightAction({ view, send }: { view: PlayerView; send: Send }) {
       <div className="phase-banner">
         <div className="big">{role.emoji}</div>
         <h2>{role.name}</h2>
-        <p className="muted">{role.night?.targetsDead ? "Choose a grave to dig up" : NIGHT_PROMPT[prompt.kind]}</p>
+        <p className="muted">{NIGHT_PROMPT_BY_ROLE[prompt.roleId] ?? NIGHT_PROMPT[prompt.kind]}</p>
       </div>
       <NoticeCard view={view} />
       {pack.length > 0 && (
@@ -108,7 +115,7 @@ function TargetNightAction({ view, send }: { view: PlayerView; send: Send }) {
         onClick={() => picked && send({ type: "nightChoice", targetId: picked })}
       >
         {picked
-          ? `${role.night?.targetsDead ? "Dig up" : (NIGHT_VERB[prompt.kind] ?? "Choose")} ${nameOf(view.players, picked)}`
+          ? `${NIGHT_VERB_BY_ROLE[prompt.roleId] ?? NIGHT_VERB[prompt.kind] ?? "Choose"} ${nameOf(view.players, picked)}`
           : "Pick someone"}
       </button>
       {prompt.canSkip && (
@@ -245,7 +252,7 @@ function RaisePanel({
   return (
     <div className="stack">
       <div className="phase-banner">
-        <div className="big">👻</div>
+        <div className="big">🧿</div>
         <h2>Medium</h2>
         <p className="muted">Raise one dead player back to life — once per game.</p>
       </div>
@@ -413,7 +420,7 @@ function NewsCard({ view }: { view: PlayerView }) {
       case "quiet":
         return "🌅 Everyone woke up in one piece.";
       case "raised":
-        return `👻 ${Name(e.playerId)} ${e.playerId === you ? "are" : "is"} back from the dead!`;
+        return `✨ ${Name(e.playerId)} ${e.playerId === you ? "are" : "is"} back from the dead!`;
       case "votedOut":
         return `⚖️ The town voted ${name(e.playerId)} out.${was(e.playerId)}`;
       case "tie":
@@ -527,7 +534,7 @@ export function NoticeCard({ view, always = false }: { view: PlayerView; always?
   return (
     <div className="card tight stack notice" style={{ gap: 6 }}>
       <b className="small">🔒 For you only</b>
-      {n.raised && <div>👻 You're back from the dead!</div>}
+      {n.raised && <div>✨ You're back from the dead!</div>}
       {n.promoted && role ? (
         <div>
           {role.emoji} Your teacher is gone. You're the <b>{role.name}</b> now — your first night with the power is tonight.

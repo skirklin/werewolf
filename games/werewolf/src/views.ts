@@ -219,9 +219,10 @@ function roleVisibleTo(state: GameState, targetId: PlayerId, viewerId: PlayerId)
  * each new ask, or null. At night it's the same for everyone alive: powers and
  * decoys alike get a prompt at nightfall, so a buzz heard across the table
  * says nothing about who holds a power. (Reading a result isn't a new ask.)
+ * The dead are left alone, unless they have a power that works from the grave.
  */
 export function turnKey(view: PlayerView): string | null {
-  if (!view.you.alive) return null;
+  if (!view.you.alive && !view.nightPrompt) return null;
   if (view.phase === "night") return view.nightPrompt || view.idlePrompt ? `night ${view.round}` : null;
   if (view.phase === "dayDiscussion" || view.phase === "dayVote")
     return view.voteTurn === view.you.id ? `${view.phase} ${view.round}` : null;
@@ -262,7 +263,7 @@ export function projectView(state: GameState, viewerId: PlayerId): PlayerView {
     if (nightIdlers(state).some((p) => p.id === viewerId) && !state.night.idleDone.includes(viewerId))
       idlePrompt = { targetIds: living(state).filter((p) => p.id !== viewerId).map((p) => p.id) };
     const myStep = state.night.steps.find((s) => s.actorIds.includes(viewerId));
-    if (myStep && you.alive && !(viewerId in myStep.subs)) {
+    if (myStep && !(viewerId in myStep.subs)) {
       const ability = getRole(effectiveRoleId(state, viewerId)!).night!;
       nightPrompt = {
         kind: myStep.kind,

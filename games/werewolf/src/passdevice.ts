@@ -1,10 +1,13 @@
-import type { GameState } from "./types.js";
+import type { GameState, Player } from "./types.js";
 import { currentVoter } from "./engine.js";
+import { getRole } from "./roles.js";
+import { possibleRoles } from "./setup.js";
 
 /**
  * Pass-the-device seat sequencing (pure). Every living player is prompted each
  * night — actors act, everyone else just passes — so onlookers can't tell who
- * holds a role. Kept here (not in the React client) so it can be tested.
+ * holds a role. If a role that works from the grave (the Ghost) could be in the
+ * game, the dead are prompted too, whoever they were, for the same reason. Kept here (not in the React client) so it can be tested.
  */
 export type Turn =
   | { kind: "night"; seatId: string; roleId: string }
@@ -13,6 +16,12 @@ export type Turn =
   | { kind: "public" };
 
 export const nightAckKey = (round: number, id: string) => `${round}:${id}`;
+
+/** Everyone who gets the phone tonight, in seat order. */
+export function nightSeats(state: GameState): Player[] {
+  const deadToo = possibleRoles(state.config, state.players.length).some((id) => getRole(id).night?.whenDead);
+  return state.players.filter((p) => p.alive || deadToo);
+}
 
 /**
  * Decide whose turn it is to privately hold the device.
@@ -24,8 +33,7 @@ export function passDeviceTurn(state: GameState | null, acks: ReadonlySet<string
   if (state.phase === "night" && state.night) {
     // Plain seat order: nobody waits on anyone else's choice (the Witch acts
     // blind), so the order of the pass can't hint at who holds what.
-    for (const p of state.players) {
-      if (!p.alive) continue;
+    for (const p of nightSeats(state)) {
       if (acks.has(nightAckKey(state.round, p.id))) continue;
       const step = state.night.steps.find((s) => s.actorIds.includes(p.id));
       if (step && !(p.id in step.subs))
