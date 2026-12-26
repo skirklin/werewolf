@@ -168,7 +168,14 @@ function LocalPlay({
   // Private turns behind a handoff gate, one per seat per phase.
   if (!seatId) return null;
   const tid = `${state.phase}:${seatId}:${state.round}`;
-  if (openedTurn !== tid) return <Handoff name={nameOf(state.players, seatId)} onOpen={() => setOpenedTurn(tid)} />;
+  if (openedTurn !== tid)
+    return (
+      <Handoff
+        name={nameOf(state.players, seatId)}
+        onOpen={() => setOpenedTurn(tid)}
+        onSkip={view.you.alive ? null : game.skipDead}
+      />
+    );
 
   // First time this player holds the device: show their secret role, so the
   // device only has to circle once.
@@ -195,7 +202,7 @@ function LocalPlay({
       return (
         <div className="app">
           <div className="spacer" />
-          <div className="phase-banner"><div className="big">😴</div><h2>Nothing to do</h2><p className="muted">The night passes quietly for you.</p></div>
+          <div className="phase-banner"><div className="big">😴</div><h2>Nothing to do</h2><p className="muted">{view.you.alive ? "The night passes quietly for you." : "You rest in peace."}</p></div>
           <div className="spacer" />
           <button className="primary full lg" onClick={game.passNight}>Tap to pass the phone</button>
         </div>
@@ -229,13 +236,18 @@ function VoteTurn({ view, onSubmit }: { view: PlayerView; onSubmit: (id: string 
 }
 
 /** The whole screen is the tap target; the button is there to be obvious. */
-function Handoff({ name, onOpen }: { name: string; onOpen: () => void }) {
+function Handoff({ name, onOpen, onSkip }: { name: string; onOpen: () => void; /** For a dead player, who may have wandered off. */ onSkip: (() => void) | null }) {
   return (
     <div className="handoff" onClick={onOpen}>
       <div className="big" style={{ fontSize: "3rem" }}>📱➡️</div>
       <div className="to">Pass to {name}</div>
       <div className="sub">Eyes on the phone, {name} — and only you. Tap when you're holding it.</div>
       <button className="primary lg">I'm {name} — show me 👀</button>
+      {onSkip && (
+        <button className="ghost" onClick={(e) => { e.stopPropagation(); onSkip(); }}>
+          {name} is dead and gone — skip them
+        </button>
+      )}
     </div>
   );
 }

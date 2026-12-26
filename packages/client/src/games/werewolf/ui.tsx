@@ -334,7 +334,7 @@ function describe(e: LogEntry, name: (id: string) => string): string | null {
     case "poisoned":
       return `☠️ ${name(e.playerId)} was found dead in the night, untouched by the wolves.`;
     case "raised":
-      return `👻 the Medium's séance worked — ${name(e.playerId)} is back among the living.`;
+      return `✨ the Medium's séance worked — ${name(e.playerId)} is back among the living.`;
     case "voteTie":
       return `🗳️ Day ${e.round}: the vote tied — nobody eliminated.`;
     case "died":

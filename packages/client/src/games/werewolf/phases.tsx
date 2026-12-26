@@ -60,11 +60,13 @@ const NIGHT_PROMPT: Record<string, string> = {
   block: "Whose supper do you spike? Their power fails tomorrow night. Not the same person two nights running",
 };
 
-/** Where a role's night reads differently from others of its kind. */
-const ROLE_PROMPT: Record<string, string> = {
+/** Roles whose power reads differently from the rest of its kind. */
+const NIGHT_VERB_BY_ROLE: Record<string, string> = { gravedigger: "Dig up", ghost: "Watch over", bodyguard: "Watch over", wolfSeer: "Sniff out" };
+const NIGHT_PROMPT_BY_ROLE: Record<string, string> = {
   gravedigger: "Choose a grave to dig up",
   bodyguard: "Who do you stand watch over? If the wolves come for them, you die in their place",
   wolfSeer: "Whose secret do you sniff out? The whole pack sees what you find",
+  ghost: "You're dead, but not done. Who do you keep safe from the wolves tonight? Not the same person two nights running",
 };
 
 /** The acting player's night UI, online and pass-the-device. Assumes view.nightPrompt is present. */
@@ -97,7 +99,7 @@ function TargetNightAction({ view, send }: { view: PlayerView; send: Send }) {
       <div className="phase-banner">
         <div className="big">{role.emoji}</div>
         <h2>{role.name}</h2>
-        <p className="muted">{ROLE_PROMPT[prompt.roleId] ?? NIGHT_PROMPT[prompt.kind]}</p>
+        <p className="muted">{NIGHT_PROMPT_BY_ROLE[prompt.roleId] ?? NIGHT_PROMPT[prompt.kind]}</p>
       </div>
       <NoticeCard view={view} />
       {pack.length > 0 && (
@@ -115,7 +117,7 @@ function TargetNightAction({ view, send }: { view: PlayerView; send: Send }) {
         onClick={() => picked && send({ type: "nightChoice", targetId: picked })}
       >
         {picked
-          ? `${role.night?.targetsDead ? "Dig up" : (NIGHT_VERB[prompt.kind] ?? "Choose")} ${nameOf(view.players, picked)}`
+          ? `${NIGHT_VERB_BY_ROLE[prompt.roleId] ?? NIGHT_VERB[prompt.kind] ?? "Choose"} ${nameOf(view.players, picked)}`
           : "Pick someone"}
       </button>
       {prompt.canSkip && (
@@ -202,7 +204,7 @@ function SwapPanel({
       <div className="phase-banner">
         <div className="big">🎭</div>
         <h2>Troublemaker</h2>
-        <p className="muted">You get one swap a game. Pick two players to trade roles at dawn, or save it.</p>
+        <p className="muted">You get one swap a game. Pick two players to trade roles at dawn, or save it. If either is on the wolves' side, nothing happens.</p>
       </div>
       <TargetGrid view={view} ids={view.nightPrompt!.targetIds} selected={null} onPick={toggle} multi={picked} />
       <button className="primary full lg" disabled={picked.length !== 2} onClick={() => onSubmit(picked[0], picked[1])}>
@@ -252,7 +254,7 @@ function RaisePanel({
   return (
     <div className="stack">
       <div className="phase-banner">
-        <div className="big">👻</div>
+        <div className="big">🧿</div>
         <h2>Medium</h2>
         <p className="muted">Raise one dead player back to life — once per game.</p>
       </div>
@@ -434,7 +436,7 @@ function NewsCard({ view }: { view: PlayerView }) {
       case "quiet":
         return "🌅 Everyone woke up in one piece.";
       case "raised":
-        return `👻 ${Name(e.playerId)} ${e.playerId === you ? "are" : "is"} back from the dead!`;
+        return `✨ ${Name(e.playerId)} ${e.playerId === you ? "are" : "is"} back from the dead!`;
       case "votedOut":
         return `⚖️ The town voted ${name(e.playerId)} out.${was(e.playerId)}`;
       case "tie":
@@ -548,7 +550,7 @@ export function NoticeCard({ view, always = false }: { view: PlayerView; always?
   return (
     <div className="card tight stack notice" style={{ gap: 6 }}>
       <b className="small">🔒 For you only</b>
-      {n.raised && <div>👻 You're back from the dead!</div>}
+      {n.raised && <div>✨ You're back from the dead!</div>}
       {n.promoted && role ? (
         <div>
           {role.emoji}{" "}

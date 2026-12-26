@@ -234,7 +234,7 @@ export const ROLES: Record<string, RoleDef> = {
     team: "village",
     emoji: "🎭",
     blurb:
-      "A quiet agent of chaos with one trick per game: on a night of your choosing, secretly swap two players' roles. The swap lands at dawn — they wake up as someone new and never know.",
+      "A quiet agent of chaos with one trick per game: on a night of your choosing, secretly swap two players' roles. They wake up as someone new. But wolves and their helpers can't be swapped: pick one and nothing happens, your trick is spent, and nobody tells you.",
     drunkMimicable: true,
     night: { kind: "swap", order: 40, once: true, optional: true },
   },
@@ -272,10 +272,22 @@ export const ROLES: Record<string, RoleDef> = {
     autoFrom: 8,
     name: "Medium",
     team: "village",
-    emoji: "👻",
+    emoji: "🧿",
     blurb:
       "You've got exactly one séance in you. Once per game, on a night you choose, yank a dead player back to the land of the living.",
     night: { kind: "raise", order: 5, once: true, targetsDead: true },
+  },
+  ghost: {
+    id: "ghost",
+    drunkMimicable: true,
+    weight: 2,
+    autoFrom: 6,
+    name: "Ghost",
+    team: "village",
+    emoji: "👻",
+    blurb:
+      "You're nobody special — until you die. From then on, each night you watch over one living player and the wolves can't touch them. Never the same person two nights running. Keep your phone close: the living won't wait for you.",
+    night: { kind: "protect", order: 31, canTargetSelf: false, noRepeat: true, whenDead: true },
   },
   gravedigger: {
     id: "gravedigger",

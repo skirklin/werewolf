@@ -41,7 +41,7 @@ export interface NightAbility {
   order: number;
   /** A one-time power: once spent (GameState.used), the role sleeps through the night. */
   once?: boolean;
-  /** Can't pick the same player two nights running (the Doctor, the Gossip, the Poisoner). */
+  /** Can't pick the same player two nights running (the Doctor, the Gossip, the Poisoner, the Ghost). */
   noRepeat?: boolean;
   /** May be held for a later night ("Not tonight"). */
   optional?: boolean;
@@ -55,6 +55,8 @@ export interface NightAbility {
   canTargetSelf?: boolean;
   /** Picks among the dead instead of the living (the Medium, the Gravedigger). */
   targetsDead?: boolean;
+  /** Works only from the grave: nothing while alive, every night once dead (the Ghost). */
+  whenDead?: boolean;
   /**
    * For `inspect` roles: how much the vision reveals.
    *  - "exactRole": the target's precise role (classic Seer).

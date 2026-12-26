@@ -8,7 +8,7 @@ import {
   nightAckKey,
   allNightStepsDone,
   allVotesIn,
-  living,
+  nightSeats,
   unackedNightResults,
   wakeTown,
   type GameState,
@@ -37,6 +37,8 @@ export interface LocalGame {
   /** Move on from an announcement (dawn, or a vote's result). */
   proceed: () => void;
   passNight: () => void;
+  /** Move on without the dead player whose turn it is: the night doesn't wait for them. */
+  skipDead: () => void;
   callVote: () => void;
   submitVote: (targetId: string | null) => void;
   reset: () => void;
@@ -80,12 +82,12 @@ export function useLocalGame(): LocalGame {
     setState(reduce(dealt, { type: "startNight" }));
   };
 
-  /** Mark a living player's night turn done; end the night once all have gone. */
+  /** Mark a player's night turn done; end the night once all have gone. */
   const advanceNight = (s: GameState, id: string): GameState => {
     const nextAcks = new Set(acks).add(nightAckKey(s.round, id));
     setAcks(nextAcks);
     const allDone =
-      living(s).every((p) => nextAcks.has(nightAckKey(s.round, p.id))) && allNightStepsDone(s);
+      nightSeats(s).every((p) => nextAcks.has(nightAckKey(s.round, p.id))) && allNightStepsDone(s);
     return allDone ? wakeTown(s) : s;
   };
 
@@ -103,6 +105,12 @@ export function useLocalGame(): LocalGame {
   const passNight = () => {
     if (!state || turn.kind !== "nightPass") return;
     setState(advanceNight(state, turn.seatId));
+  };
+
+  const skipDead = () => {
+    if (!state || state.phase !== "night" || !seatId) return;
+    if (state.players.find((p) => p.id === seatId)?.alive) return;
+    setState(advanceNight(state, seatId));
   };
 
   const callVote = () => {
@@ -126,5 +134,5 @@ export function useLocalGame(): LocalGame {
     setAcks(new Set());
   };
 
-  return { state, turn, seatId, view, start, act, proceed, passNight, callVote, submitVote, reset };
+  return { state, turn, seatId, view, start, act, proceed, passNight, skipDead, callVote, submitVote, reset };
 }

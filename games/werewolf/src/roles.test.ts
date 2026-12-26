@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { castVotes, voteAll, settleVote, settleNight } from "./testutil.js";
 import type { GameState, Player, GameConfig } from "./types.js";
-import { reduce, createGame, checkWinner, wonGame, living, allVotesIn, validNightTargets, fabricatedInspect, fabricatedSameTeam, DRUNK_MIMIC_KINDS } from "./engine.js";
+import { reduce, createGame, checkWinner, wonGame, living, allVotesIn, validNightTargets, fabricatedInspect, fabricatedSameTeam, nightReadyToEnd, DRUNK_MIMIC_KINDS } from "./engine.js";
 import { getRole } from "./roles.js";
-import { projectView } from "./views.js";
+import { projectView, turnKey } from "./views.js";
 import { dealRoles, validateConfig, onlyRoles } from "./setup.js";
 import { mimicableRoleIds } from "./roles.js";
 import { makeRng } from "@party/core";
@@ -721,13 +721,36 @@ describe("Witch", () => {
 // ---------------------------------------------------------------------------
 describe("Troublemaker", () => {
   it("swaps two players' roles for the rest of the game", () => {
-    let s = gameWith(["werewolf", "troublemaker", "villager", "villager"]);
+    let s = gameWith(["werewolf", "troublemaker", "villager", "tanner", "villager"]);
     s = reduce(s, { type: "startNight" });
     s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p2" }); // wolf kills p2
-    s = reduce(s, { type: "swapAction", actorId: "p1", aId: "p0", bId: "p3" }); // swap wolf & villager
+    s = reduce(s, { type: "swapAction", actorId: "p1", aId: "p3", bId: "p4" }); // swap tanner & villager
     s = settleNight(s);
-    expect(s.players.find((p) => p.id === "p0")!.roleId).toBe("villager"); // former wolf is now a villager
-    expect(s.players.find((p) => p.id === "p3")!.roleId).toBe("werewolf"); // the villager is now the wolf
+    expect(s.players.find((p) => p.id === "p3")!.roleId).toBe("villager");
+    expect(s.players.find((p) => p.id === "p4")!.roleId).toBe("tanner");
+  });
+
+  it.each(["werewolf", "henchman", "infector"])("can't swap a %s: it fizzles silently, but is spent", (wolfSide) => {
+    for (const [aId, bId] of [["p2", "p3"], ["p3", "p2"]]) {
+      let s = gameWith(["werewolf", "troublemaker", wolfSide, "seer", "villager", "villager", "villager", "villager"]);
+      s = reduce(s, { type: "startNight" });
+      s = reduce(s, { type: "swapAction", actorId: "p1", aId, bId });
+      s = settleNight(s);
+      expect(s.players.find((p) => p.id === "p2")!.roleId).toBe(wolfSide);
+      expect(s.players.find((p) => p.id === "p3")!.roleId).toBe("seer");
+      expect(s.used["p1"]).toBe(true);
+      expect(s.notices).toEqual({}); // nobody hears a thing
+    }
+  });
+
+  it("can't swap someone who joined the wolves that same night", () => {
+    let s = gameWith(["werewolf", "troublemaker", "cursed", "seer", "villager", "villager"]);
+    s = reduce(s, { type: "startNight" });
+    s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p2" }); // the Cursed turns
+    s = reduce(s, { type: "swapAction", actorId: "p1", aId: "p2", bId: "p3" });
+    s = settleNight(s);
+    expect(s.players.find((p) => p.id === "p2")!.roleId).toBe("werewolf");
+    expect(s.players.find((p) => p.id === "p3")!.roleId).toBe("seer");
   });
 
   it("only swaps living players", () => {
@@ -1302,6 +1325,87 @@ describe("Witness", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Ghost
+// ---------------------------------------------------------------------------
+describe("Ghost", () => {
+  const kill = (s: GameState, id: string): GameState => ({
+    ...s,
+    players: s.players.map((p) => (p.id === id ? { ...p, alive: false } : p)),
+  });
+  /** Night with the Ghost (p1) already dead. */
+  const haunting = (roles = ["werewolf", "ghost", "villager", "villager", "villager", "villager"]) =>
+    reduce(kill(gameWith(roles), "p1"), { type: "startNight" });
+
+  it("has no power while alive, and taps the decoy like anyone else", () => {
+    const s = reduce(gameWith(["werewolf", "ghost", "villager", "villager"]), { type: "startNight" });
+    expect(projectView(s, "p1").nightPrompt).toBeNull();
+    expect(projectView(s, "p1").idlePrompt).not.toBeNull();
+    expect(() => reduce(s, { type: "nightChoice", actorId: "p1", targetId: "p2" })).toThrow();
+  });
+
+  it("wakes the night after dying, and shields a living player from the wolves", () => {
+    let s = reduce(gameWith(["werewolf", "ghost", "villager", "villager", "villager"]), { type: "startNight" });
+    s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p1" });
+    s = settleNight(s);
+    expect(alive(s, "p1")).toBe(false);
+    s = settleVote(voteAll(reduce(s, { type: "startVote" }), () => null));
+    const view = projectView(s, "p1");
+    expect(view.nightPrompt).toMatchObject({ kind: "protect", roleId: "ghost", targetIds: ["p0", "p2", "p3", "p4"] });
+    expect(view.idlePrompt).toBeNull();
+    expect(turnKey(view)).toBe("night 2");
+    s = reduce(s, { type: "nightChoice", actorId: "p1", targetId: "p2" });
+    expect(turnKey(projectView(s, "p1"))).toBeNull();
+    s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p2" });
+    s = settleNight(s);
+    expect(alive(s, "p2")).toBe(true);
+  });
+
+  it("can't watch over the same player two nights running", () => {
+    let s = haunting();
+    s = reduce(s, { type: "nightChoice", actorId: "p1", targetId: "p2" });
+    s = settleNight(s);
+    s = settleVote(voteAll(reduce(s, { type: "startVote" }), () => null));
+    expect(validNightTargets(s, "p1").map((p) => p.id)).toEqual(["p0", "p3", "p4", "p5"]);
+  });
+
+  it("never holds up the night", () => {
+    let s = haunting();
+    s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p2" });
+    for (const id of ["p2", "p3", "p4"]) s = reduce(s, { type: "nightIdle", actorId: id, targetId: "p0" });
+    expect(nightReadyToEnd(s)).toBe(false); // p5 is still up, so the Ghost has time
+    s = reduce(s, { type: "nightIdle", actorId: "p5", targetId: "p0" });
+    expect(nightReadyToEnd(s)).toBe(true);
+    expect(alive(settleNight(s), "p2")).toBe(false);
+  });
+
+  it("goes quiet again if the Medium brings them back", () => {
+    let s = haunting(["werewolf", "ghost", "medium", "villager", "villager", "villager"]);
+    s = reduce(s, { type: "raiseAction", actorId: "p2", targetId: "p1" });
+    s = settleNight(s);
+    expect(alive(s, "p1")).toBe(true);
+    s = settleVote(voteAll(reduce(s, { type: "startVote" }), () => null));
+    expect(projectView(s, "p1").nightPrompt).toBeNull();
+    expect(projectView(s, "p1").idlePrompt).not.toBeNull();
+  });
+
+  it("leaves every other dead player with nothing to do", () => {
+    const s = reduce(kill(gameWith(["werewolf", "doctor", "ghost", "villager", "villager"]), "p1"), { type: "startNight" });
+    expect(projectView(s, "p1").nightPrompt).toBeNull();
+    expect(turnKey(projectView(s, "p1"))).toBeNull();
+    expect(() => reduce(s, { type: "nightChoice", actorId: "p1", targetId: "p2" })).toThrow("The dead don't act.");
+  });
+
+  it("is useless when it's really the Drunk", () => {
+    let s = kill(gameWith(["werewolf", "drunk", "villager", "villager", "villager", "villager"]), "p1");
+    s = reduce({ ...s, drunkDisguise: { p1: "ghost" } }, { type: "startNight" });
+    expect(projectView(s, "p1").nightPrompt).toMatchObject({ roleId: "ghost" });
+    s = reduce(s, { type: "nightChoice", actorId: "p1", targetId: "p2" });
+    s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p2" });
+    expect(alive(settleNight(s), "p2")).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Lycan
 // ---------------------------------------------------------------------------
 describe("Lycan", () => {
@@ -1403,6 +1507,13 @@ describe("Bodyguard", () => {
       const s = night(table("doctor"), "p3", "p3", (x) => reduce(x, { type: "nightChoice", actorId: "p2", targetId: patient }));
       expect([alive(s, "p1"), alive(s, "p3")]).toEqual([true, true]);
     }
+  });
+
+  it("lives if a Ghost watches over the same player", () => {
+    const base = table("ghost");
+    const dead = { ...base, players: base.players.map((p) => (p.id === "p2" ? { ...p, alive: false } : p)) };
+    const s = night(dead, "p3", "p3", (x) => reduce(x, { type: "nightChoice", actorId: "p2", targetId: "p3" }));
+    expect([alive(s, "p1"), alive(s, "p3")]).toEqual([true, true]);
   });
 
   it("keeps a Cursed neighbor from turning", () => {
