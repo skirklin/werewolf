@@ -530,13 +530,12 @@ export function DayBoard({
     <div className="stack">
       <TownNews log={view.log} voteHistory={view.voteHistory} round={view.round} players={view.players} />
       <NoticeCard view={view} />
-      {/* If it's you, the strip at the top of the page says so. */}
-      {!silencedToday(view) && <ColdShoulderNote view={view} />}
+      <ColdShoulderNote view={view} skipYou={silencedToday(view)} />
       <InspectHistory view={view} />
       <DetectionHistory view={view} />
       {view.config.chat !== false && <ChatPanel view={view} send={send} />}
       <PlayerList players={view.players} youId={view.you.id} showPresence={isHost} />
-      <RolesInPlay roleIds={view.possibleRoles} />
+      <RolesInPlay view={view} />
       <OpenTheVote view={view} send={send} />
     </div>
   );
@@ -702,9 +701,17 @@ export function VoteOrder({ view, name }: { view: PlayerView; name: (id: string)
 }
 
 /** Public banner: who's getting the cold shoulder today (the Gossip's mark). */
-export function ColdShoulderNote({ view }: { view: PlayerView }) {
-  if (view.silencedIds.length === 0) return null;
-  const names = view.silencedIds.map((id) => nameOf(view.players, id));
+export function ColdShoulderNote({
+  view,
+  skipYou = false,
+}: {
+  view: PlayerView;
+  /** Leave yourself out, when the strip at the top of the page already says so. */
+  skipYou?: boolean;
+}) {
+  const ids = view.silencedIds.filter((id) => !(skipYou && id === view.you.id));
+  if (ids.length === 0) return null;
+  const names = ids.map((id) => nameOf(view.players, id));
   return (
     <div className="card tight small">
       🗣️ The rumor mill has been busy. Getting the cold shoulder today — no talking, no vote: <b>{names.join(", ")}</b>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ROLES, type Phase, type PlayerView, type PublicPlayer, type LogEntry, type VoteRecord } from "@party/werewolf";
+import { ROLES, allowsRepeats, type Phase, type PlayerView, type PublicPlayer, type LogEntry, type VoteRecord } from "@party/werewolf";
 
 type Named = { id: string; name: string };
 
@@ -62,6 +62,31 @@ export function useSilencedTheme(silenced: boolean) {
   }, [silenced]);
 }
 
+/**
+ * What this player is being asked to do right now, as a key that changes with
+ * each new ask, or null. At night it's the same for everyone alive: powers and
+ * decoys alike get a prompt at nightfall, so a buzz heard across the table
+ * says nothing about who holds a power. (Reading a result isn't a new ask.)
+ */
+export function turnKey(view: PlayerView): string | null {
+  if (!view.you.alive) return null;
+  if (view.phase === "night") return view.nightPrompt || view.idlePrompt ? `night ${view.round}` : null;
+  if (view.phase === "dayDiscussion" || view.phase === "dayVote")
+    return view.voteTurn === view.you.id ? `${view.phase} ${view.round}` : null;
+  return null;
+}
+
+/**
+ * Buzz the phone when it's your turn. Android only: iPhone browsers have no
+ * vibration, and there this quietly does nothing.
+ */
+export function useTurnBuzz(view: PlayerView) {
+  const key = turnKey(view);
+  useEffect(() => {
+    if (key) navigator.vibrate?.([200, 100, 200]);
+  }, [key]);
+}
+
 /** Which night or day it is, and whether the table may talk. */
 export function timeLabel(time: "day" | "night", round: number): string {
   if (time === "night") return `🌙 ${round > 0 ? `Night ${round}` : "Before nightfall"} · no talking`;
@@ -117,7 +142,8 @@ export function TownNews({
  * to hand without crowding the screen. Tap a role to read what it does, so
  * players can answer "wait, what does the Witch do?" themselves.
  */
-export function RolesInPlay({ roleIds, open = false }: { roleIds: string[]; open?: boolean }) {
+export function RolesInPlay({ view, open = false }: { view: PlayerView; open?: boolean }) {
+  const roleIds = view.possibleRoles;
   const [expanded, setExpanded] = useState(open);
   const [shown, setShown] = useState<string | null>(null);
   if (roleIds.length === 0) return null;
@@ -158,7 +184,8 @@ export function RolesInPlay({ roleIds, open = false }: { roleIds: string[]; open
         </div>
       )}
       <div className="muted small">
-        Not every role listed is necessarily in this game. Everyone acts at once at night, and what happens lands at dawn,
+        Not every role listed is necessarily in this game.
+        {allowsRepeats(view.config) && " There may be two of the same role."} Everyone acts at once at night, and what happens lands at dawn,
         so a vision shows the table as it stood at nightfall.
       </div>
     </div>

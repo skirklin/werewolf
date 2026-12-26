@@ -157,6 +157,11 @@ export type RoleSelection =
        * so the deck's balance points land near this target. Absent means "even".
        */
       balance?: Balance;
+      /**
+       * Let the deal use a special role twice (MAX_COPIES). Absent means off,
+       * as in every game started before this existed.
+       */
+      repeats?: boolean;
     };
 
 /** Which side a pool deal leans toward. */

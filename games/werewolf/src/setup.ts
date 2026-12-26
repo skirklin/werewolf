@@ -139,6 +139,19 @@ export function onlyRoles(ids: readonly string[]): Record<string, boolean> {
   return Object.fromEntries(poolEligibleRoles().map((r) => [r.id, ids.includes(r.id)]));
 }
 
+/** The most of any one special a pool deal uses when the host allows repeats. */
+export const MAX_COPIES = 2;
+
+/** Whether a setup's automatic deal may use a special more than once. */
+export function allowsRepeats(config: GameConfig): boolean {
+  return config.selection.mode === "pool" && !!config.selection.repeats;
+}
+
+/** The special cards a pool deal draws from: one of each role, or two with repeats on. */
+function poolCards(pool: readonly string[], config: GameConfig): string[] {
+  return Array.from({ length: allowsRepeats(config) ? MAX_COPIES : 1 }, () => pool).flat();
+}
+
 /** The pool's wolf-team specials (they take wolf seats) and the rest (village and solo). */
 function splitPool(pool: readonly string[]) {
   return { wolfSpecials: pool.filter(onWolfTeam), restPool: pool.filter((id) => !onWolfTeam(id)) };
@@ -148,7 +161,8 @@ function splitPool(pool: readonly string[]) {
  * Every candidate deck a pool deal could choose from: random draws of a wolf
  * team size from the wolf share band — Werewolves, plus any wolf-team
  * specials (Infector, Henchman, Poisoner) in some of those seats — then
- * specials in every other seat, never a role twice. Villagers only fill seats
+ * specials in every other seat, never a role twice unless the host allows
+ * repeats (then twice at most). Villagers only fill seats
  * the pool runs out of specials for.
  *
  * Acceptable: within BALANCE_TOLERANCE of the target (or, if the pool can't
@@ -159,7 +173,7 @@ function balancedDecks(config: GameConfig, playerCount: number, rng: () => numbe
   const sel = config.selection;
   if (sel.mode !== "pool") return [];
   const pool = rolePool(sel, playerCount, config.revealRoleOnDeath);
-  const { wolfSpecials, restPool } = splitPool(pool);
+  const { wolfSpecials, restPool } = splitPool(poolCards(pool, config));
   const wolves = werewolfRange(sel, playerCount);
   const target = balanceTarget(sel);
   const randInt = (lo: number, hi: number) => lo + Math.floor(rng() * (hi - lo + 1));
@@ -239,9 +253,9 @@ export function possibleRoles(config: GameConfig, playerCount: number): string[]
     const pool = rolePool(sel, playerCount, config.revealRoleOnDeath);
     ids.add("werewolf");
     for (const id of pool) ids.add(id);
-    // Seats the pool's specials can't fill go to Villagers (roles never repeat),
+    // Seats the pool's specials can't fill go to Villagers,
     // so they're possible even when the Villager isn't ticked.
-    const { restPool } = splitPool(pool);
+    const { restPool } = splitPool(poolCards(pool, config));
     if (restPool.length < playerCount - werewolfRange(sel, playerCount).min) ids.add(VILLAGER_ROLE_ID);
   }
   // Wolves first, then village, then solo — the order players read a setup in.

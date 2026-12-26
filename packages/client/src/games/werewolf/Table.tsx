@@ -1,6 +1,6 @@
 import type { PlayerView, WerewolfAction } from "@party/werewolf";
 import type { TableProps } from "../../shell/game.js";
-import { RoleCard, RolesInPlay, TimeBadge, TownNews, useTimeTheme, useDeadTheme, useSilencedTheme, silencedToday, nameOf } from "./ui.js";
+import { RoleCard, RolesInPlay, TimeBadge, TownNews, useTimeTheme, useDeadTheme, useSilencedTheme, silencedToday, useTurnBuzz, nameOf } from "./ui.js";
 import {
   NightAction, NightResult, IdleNight, AnnouncementScreen, DayBoard, VoteAction, VoteOrder, InspectHistory,
   DetectionHistory, ChatPanel, GameOver, PlayerList, type Send,
@@ -9,6 +9,7 @@ import {
 /** A Werewolf game in progress, on one player's own device. */
 export function WerewolfTable({ view, act, playAgain, onExit }: TableProps<PlayerView, WerewolfAction>) {
   useTimeTheme(view.phase);
+  useTurnBuzz(view);
   const out = !view.you.alive && view.phase !== "gameOver";
   useDeadTheme(out);
   const silenced = silencedToday(view);
@@ -42,7 +43,7 @@ function renderPhase(view: PlayerView, send: Send, playAgain: () => void, onExit
         <div className="stack">
           {view.redeals > 0 && <p className="center small">🔄 The host started the game over. Everyone has a new role — this one is yours.</p>}
           <RoleCard view={view} />
-          <RolesInPlay roleIds={view.possibleRoles} open />
+          <RolesInPlay view={view} open />
           {imReady ? (
             <p className="center muted">
               Keep a straight face. Night falls once everyone's ready — waiting on {listNames(waiting)}.
@@ -73,7 +74,7 @@ function renderPhase(view: PlayerView, send: Send, playAgain: () => void, onExit
           </div>
           <InspectHistory view={view} />
           <DetectionHistory view={view} />
-          <RolesInPlay roleIds={view.possibleRoles} />
+          <RolesInPlay view={view} />
         </div>
       );
 

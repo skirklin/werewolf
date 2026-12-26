@@ -6,6 +6,13 @@ import { useState } from "react";
  */
 const CHANGELOG: { date: string; changes: string[] }[] = [
   {
+    date: "2026-12-26",
+    changes: [
+      "👯 New option for the host: allow two of the same role. Two Seers, two Hunters, even two Drunks. It starts switched off.",
+      "📳 On Android, your phone buzzes when it's your turn to vote. When night falls, every living player's phone buzzes, so it gives nothing away.",
+    ],
+  },
+  {
     date: "2026-12-24",
     changes: [
       "🤐 If the Gossip silences you, your whole screen turns a cold grey from dawn until the vote is over, so you can't miss it.",
