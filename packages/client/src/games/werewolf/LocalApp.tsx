@@ -10,7 +10,7 @@ import {
 import { useLocalGame } from "./local.js";
 import { RoleConfigEditor } from "./config.js";
 import { WhatsNew } from "./WhatsNew.js";
-import { RoleCard, LogFeed, RolesInPlay, TownNews, BallotLines, useTimeTheme, timeLabel, nameOf } from "./ui.js";
+import { RoleCard, LogFeed, RolesInPlay, TownNews, StorySoFar, BallotLines, useTimeTheme, timeLabel, nameOf } from "./ui.js";
 import { TargetGrid, NightAction, NightResult, ColdShoulderNote, GameOver, PlayerList, AnnouncementScreen, NoticeCard } from "./phases.js";
 
 export function LocalApp({ onExit }: { onExit: () => void }) {
@@ -146,6 +146,7 @@ function LocalPlay({
         <ColdShoulderNote view={view} />
         <PlayerList players={publicPlayers(state)} youId="-" />
         <RolesInPlay view={view} />
+        <StorySoFar log={publicLog(state)} voteHistory={view.voteHistory} round={state.round} players={publicPlayers(state)} skipLatest />
         <p className="muted center small">Talk it out. When you're ready, put it to a vote.</p>
         <button className="primary full lg" onClick={game.callVote}>Call a vote</button>
       </Public>
@@ -221,6 +222,7 @@ function VoteTurn({ view, onSubmit }: { view: PlayerView; onSubmit: (id: string 
           <BallotLines votes={view.votes} name={(id) => nameOf(view.players, id)} />
         </div>
       )}
+      <StorySoFar log={view.log} voteHistory={view.voteHistory} round={view.round} players={view.players} />
     </div>
   );
 }

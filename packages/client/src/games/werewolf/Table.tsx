@@ -1,6 +1,6 @@
 import type { PlayerView, WerewolfAction } from "@party/werewolf";
 import type { TableProps } from "../../shell/game.js";
-import { RoleCard, RolesInPlay, TimeBadge, TownNews, useTimeTheme, useDeadTheme, useSilencedTheme, silencedToday, useTurnBuzz, nameOf } from "./ui.js";
+import { RoleCard, RolesInPlay, TimeBadge, TownNews, StorySoFar, useTimeTheme, useDeadTheme, useSilencedTheme, silencedToday, useTurnBuzz, nameOf } from "./ui.js";
 import {
   NightAction, NightResult, IdleNight, AnnouncementScreen, DayBoard, VoteAction, VoteOrder, InspectHistory,
   DetectionHistory, ChatPanel, GameOver, PlayerList, type Send,
@@ -26,6 +26,15 @@ export function WerewolfTable({ view, act, playAgain, onExit }: TableProps<Playe
       )}
       <TimeBadge phase={view.phase} round={view.round} silenced={silenced} />
       {renderPhase(view, act, playAgain, onExit)}
+      {view.phase !== "roleReveal" && view.phase !== "gameOver" && (
+        <StorySoFar
+          log={view.log}
+          voteHistory={view.voteHistory}
+          round={view.round}
+          players={view.players}
+          skipLatest={view.phase === "dayDiscussion" || (out && view.phase !== "announce")}
+        />
+      )}
       <HostRecovery view={view} send={act} />
       <Redeal view={view} send={act} />
     </>

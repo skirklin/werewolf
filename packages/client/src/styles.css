@@ -448,6 +448,7 @@ body[data-silenced="true"][data-time]::before {
 .role-pill { border: 1px solid var(--line); min-height: 0; padding: 6px 10px; }
 .role-pill.on { border-color: var(--accent-2); }
 
+.story-day + .story-day { border-top: 1px solid var(--line); padding-top: 10px; }
 .ballot-row { display: flex; flex-direction: column; gap: 2px; }
 
 /* ---- House rules: one line each, details behind an ⓘ ---- */

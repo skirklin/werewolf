@@ -10,6 +10,7 @@ const CHANGELOG: { date: string; changes: string[] }[] = [
     changes: [
       "👯 New option for the host: allow two of the same role. Two Seers, two Hunters, even two Drunks. It starts switched off.",
       "📳 On Android, your phone buzzes when it's your turn to vote. When night falls, every living player's phone buzzes, so it gives nothing away.",
+      "📜 The story so far — who died, who was voted out and who voted for whom — is now at the bottom of every screen, day and night. No tapping to open it.",
     ],
   },
   {
