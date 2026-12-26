@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { makeRng } from "@party/core";
-import { dealRoles, recommendedConfig, rolePool } from "./setup.js";
+import { dealRoles, onlyRoles, recommendedConfig, rolePool } from "./setup.js";
 import { getRole, isWolf, poolEligibleRoles } from "./roles.js";
 import type { Balance, GameConfig, Player } from "./types.js";
 
@@ -65,6 +65,22 @@ describe("no deal hands the village the game", () => {
     const share = (k: number) => info.filter((n) => n >= k).length / info.length;
     expect(share(3)).toBeGreaterThan(0.02); // no cap for players to count claims against
     expect(share(3)).toBeLessThan(0.25);
+  });
+
+  it("nearly always deals some way to learn something, but never promises it", () => {
+    for (const n of [6, 7, 9]) {
+      const none = Array.from({ length: 600 }, (_, i) => dealRoles(seats(n), setup("even"), makeRng(i + 1))).filter(
+        (dealt) => !dealt.some((p) => getRole(p.roleId!).info)
+      ).length;
+      expect(none / 600).toBeLessThan(0.15);
+      expect(none).toBeGreaterThan(0);
+    }
+  });
+
+  it("still deals from a pool with no information roles", () => {
+    const config = setup("even");
+    config.selection = { mode: "pool", overrides: onlyRoles(["doctor", "hunter"]) };
+    expect(dealRoles(seats(7), config, makeRng(1))).toHaveLength(7);
   });
 
   it("always deals at least two real wolves from 9 players, Henchman or not", () => {

@@ -109,20 +109,32 @@ function houseRuleBalance(config: GameConfig): number {
 }
 
 /**
- * Extra village points for information roles (RoleDef.info) dealt together: in
- * the first 33 recorded games the village won all 7 where three were dealt, and
- * about half of the rest. Points rather than a cap on purpose: a cap would be
- * public knowledge, and one claim too many would expose a liar. This way a
- * stacked deck is rarer and faces stronger wolves, but is never impossible.
+ * What each information role (RoleDef.info) adds to a deck's balance on top of
+ * its own weight: nothing for the first, then more each time, because facts
+ * compound when players compare them. In the first 33 recorded games the village won all 7
+ * where three were dealt, and about half of the rest.
+ *
+ * Points rather than a cap on purpose: a cap would be public knowledge, and one
+ * claim too many would expose a liar. Past the end, the last entry repeats.
  */
-export function infoStacking(deck: readonly string[]): number {
+const INFO_SURCHARGE = [0, 2, 3, 4];
+export function infoSurcharge(deck: readonly string[]): number {
   const n = deck.filter((id) => getRole(id).info).length;
-  return (n * (n - 1)) / 2; // none for one, 1 for two, 3 for three, 6 for four
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += INFO_SURCHARGE[Math.min(i, INFO_SURCHARGE.length - 1)];
+  return sum;
 }
 
-/** A deck's balance: its roles' weights, stacked information and the house rules. Positive favors the village. */
+/**
+ * The share of decks with no information role at all that the dealer keeps.
+ * Nearly every game should have some way to learn something, but a table that
+ * could count on it would know a lone claim is true.
+ */
+const NO_INFO_KEPT = 0.2;
+
+/** A deck's balance: its roles' weights, the information surcharge and the house rules. Positive favors the village. */
 export function deckBalance(deck: readonly string[], config: GameConfig): number {
-  return deck.reduce((sum, id) => sum + getRole(id).weight, 0) + infoStacking(deck) + houseRuleBalance(config);
+  return deck.reduce((sum, id) => sum + getRole(id).weight, 0) + infoSurcharge(deck) + houseRuleBalance(config);
 }
 
 /** The balance a pool deal aims for. */
@@ -188,6 +200,7 @@ function balancedDecks(config: GameConfig, playerCount: number, rng: () => numbe
   const { wolfSpecials, restPool } = splitPool(poolCards(pool, config));
   const wolves = werewolfRange(sel, playerCount);
   const fewestRealWolves = Math.min(wolves.min, Math.max(1, maxWolfTeam(playerCount) - 1));
+  const poolHasInfo = restPool.some((id) => getRole(id).info);
   const target = balanceTarget(sel);
   const randInt = (lo: number, hi: number) => lo + Math.floor(rng() * (hi - lo + 1));
   const decks: { deck: string[]; off: number }[] = [];
@@ -207,6 +220,7 @@ function balancedDecks(config: GameConfig, playerCount: number, rng: () => numbe
       ...rest,
       ...Array<string>(restSeats - rest.length).fill(VILLAGER_ROLE_ID),
     ];
+    if (poolHasInfo && !deck.some((id) => getRole(id).info) && rng() >= NO_INFO_KEPT) continue;
     decks.push({ deck, off: Math.abs(deckBalance(deck, config) - target) });
   }
   const bar = Math.max(Math.min(...decks.map((d) => d.off)), BALANCE_TOLERANCE);

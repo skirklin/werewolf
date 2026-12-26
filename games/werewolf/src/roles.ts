@@ -80,7 +80,7 @@ export const ROLES: Record<string, RoleDef> = {
   },
   auraSeer: {
     id: "auraSeer",
-    weight: 5,
+    weight: 4,
     info: true,
     autoFrom: 7,
     name: "Aura Seer",
@@ -167,7 +167,7 @@ export const ROLES: Record<string, RoleDef> = {
   },
   apprenticeSeer: {
     id: "apprenticeSeer",
-    weight: 5,
+    weight: 4,
     info: true,
     autoFrom: 7,
     name: "Apprentice Seer",
@@ -253,7 +253,7 @@ export const ROLES: Record<string, RoleDef> = {
   },
   detective: {
     id: "detective",
-    weight: 5,
+    weight: 4,
     info: true,
     autoFrom: 7,
     name: "Detective",
@@ -293,7 +293,7 @@ export const ROLES: Record<string, RoleDef> = {
     id: "gravedigger",
     drunkMimicable: true,
     needsHiddenDeaths: true,
-    weight: 4,
+    weight: 3,
     info: true,
     autoFrom: 7,
     name: "Gravedigger",

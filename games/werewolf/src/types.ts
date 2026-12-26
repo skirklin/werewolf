@@ -76,7 +76,7 @@ export interface RoleDef {
   /**
    * Tells the village who somebody is. Hard facts compound when players compare
    * them, so each one adds more to a deck's balance than the last (see
-   * infoStacking).
+   * infoSurcharge).
    */
   info?: boolean;
   /** One-line description shown on the role-reveal screen. */
