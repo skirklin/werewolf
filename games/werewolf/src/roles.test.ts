@@ -721,13 +721,36 @@ describe("Witch", () => {
 // ---------------------------------------------------------------------------
 describe("Troublemaker", () => {
   it("swaps two players' roles for the rest of the game", () => {
-    let s = gameWith(["werewolf", "troublemaker", "villager", "villager"]);
+    let s = gameWith(["werewolf", "troublemaker", "villager", "tanner", "villager"]);
     s = reduce(s, { type: "startNight" });
     s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p2" }); // wolf kills p2
-    s = reduce(s, { type: "swapAction", actorId: "p1", aId: "p0", bId: "p3" }); // swap wolf & villager
+    s = reduce(s, { type: "swapAction", actorId: "p1", aId: "p3", bId: "p4" }); // swap tanner & villager
     s = settleNight(s);
-    expect(s.players.find((p) => p.id === "p0")!.roleId).toBe("villager"); // former wolf is now a villager
-    expect(s.players.find((p) => p.id === "p3")!.roleId).toBe("werewolf"); // the villager is now the wolf
+    expect(s.players.find((p) => p.id === "p3")!.roleId).toBe("villager");
+    expect(s.players.find((p) => p.id === "p4")!.roleId).toBe("tanner");
+  });
+
+  it.each(["werewolf", "henchman", "infector"])("can't swap a %s: it fizzles silently, but is spent", (wolfSide) => {
+    for (const [aId, bId] of [["p2", "p3"], ["p3", "p2"]]) {
+      let s = gameWith(["werewolf", "troublemaker", wolfSide, "seer", "villager", "villager", "villager", "villager"]);
+      s = reduce(s, { type: "startNight" });
+      s = reduce(s, { type: "swapAction", actorId: "p1", aId, bId });
+      s = settleNight(s);
+      expect(s.players.find((p) => p.id === "p2")!.roleId).toBe(wolfSide);
+      expect(s.players.find((p) => p.id === "p3")!.roleId).toBe("seer");
+      expect(s.used["p1"]).toBe(true);
+      expect(s.notices).toEqual({}); // nobody hears a thing
+    }
+  });
+
+  it("can't swap someone who joined the wolves that same night", () => {
+    let s = gameWith(["werewolf", "troublemaker", "cursed", "seer", "villager", "villager"]);
+    s = reduce(s, { type: "startNight" });
+    s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p2" }); // the Cursed turns
+    s = reduce(s, { type: "swapAction", actorId: "p1", aId: "p2", bId: "p3" });
+    s = settleNight(s);
+    expect(s.players.find((p) => p.id === "p2")!.roleId).toBe("werewolf");
+    expect(s.players.find((p) => p.id === "p3")!.roleId).toBe("seer");
   });
 
   it("only swaps living players", () => {

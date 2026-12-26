@@ -9,6 +9,7 @@ const CHANGELOG: { date: string; changes: string[] }[] = [
     date: "2026-12-26",
     changes: [
       "👻 New: the Ghost. Nobody special while alive, but once dead they watch over one player each night and keep the wolves away. The night doesn't wait for them, so a Ghost should keep their phone close.",
+      "🎭 The Troublemaker can't swap wolves or their helpers any more. Try it and nothing happens, the trick is spent, and nobody tells them why.",
       "🌕 New: the Lycan. A werewolf who wants nothing to do with it: they side with the village, but every power that looks into them finds a werewolf.",
       "👯 New option for the host: allow two of the same role. Two Seers, two Hunters, even two Drunks. It starts switched off.",
       "🌅 The day starts by itself. Once everyone has finished the night, the morning's news is on every screen, with nothing to tap.",
