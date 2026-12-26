@@ -153,7 +153,7 @@ export interface PlayerView {
   votes: Record<PlayerId, PlayerId | null>;
   /** Every past day's ballot, voter by voter (public). */
   voteHistory: VoteRecord[];
-  /** What's being announced (phase "announce"): the dawn, or a vote's result. Public. */
+  /** What's being announced (phase "announce"), or by day, the morning's news. Public. */
   announcement: Announcement | null;
   /**
    * What changed for you overnight (only yours), shown with the dawn
@@ -212,6 +212,20 @@ function roleVisibleTo(state: GameState, targetId: PlayerId, viewerId: PlayerId)
   if (!target.alive && state.config.revealRoleOnDeath) return true;
   // The wolf team knows each other.
   return packmatesOf(state, viewerId).includes(targetId);
+}
+
+/**
+ * What this player is being asked to do right now, as a key that changes with
+ * each new ask, or null. At night it's the same for everyone alive: powers and
+ * decoys alike get a prompt at nightfall, so a buzz heard across the table
+ * says nothing about who holds a power. (Reading a result isn't a new ask.)
+ */
+export function turnKey(view: PlayerView): string | null {
+  if (!view.you.alive) return null;
+  if (view.phase === "night") return view.nightPrompt || view.idlePrompt ? `night ${view.round}` : null;
+  if (view.phase === "dayDiscussion" || view.phase === "dayVote")
+    return view.voteTurn === view.you.id ? `${view.phase} ${view.round}` : null;
+  return null;
 }
 
 export function projectView(state: GameState, viewerId: PlayerId): PlayerView {

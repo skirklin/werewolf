@@ -391,23 +391,8 @@ function RevealGroup({ title, players }: { title: string; players: PublicPlayer[
   );
 }
 
-/**
- * What just happened — the dawn, or a vote's result — read out to everyone
- * before play moves on, then whether the game is over. Dead players' roles are
- * named only when the setup reveals roles on death: a wolf's view also knows
- * its packmates, so going by the view alone would make some phones say more
- * than others. The host taps through for the table.
- */
-export function AnnouncementScreen({
-  view,
-  onContinue,
-  privateNews = true,
-}: {
-  view: PlayerView;
-  onContinue: (() => void) | null;
-  /** Show this player's own overnight news (off on a shared pass-the-device screen). */
-  privateNews?: boolean;
-}) {
+/** What just happened, line by line, as this player should hear it ("you" for them). */
+function NewsCard({ view }: { view: PlayerView }) {
   const a = view.announcement!;
   const you = view.you.id;
   const name = (id: string) => (id === you ? "you" : nameOf(view.players, id));
@@ -445,6 +430,60 @@ export function AnnouncementScreen({
         return `🕯️ With their last words, ${name(e.witnessId)} vouched for ${name(e.playerId)}: ${e.playerId === you ? "you're" : "they're"} on the village's side.`;
     }
   };
+  return (
+    <div className="card tight stack" style={{ gap: 10 }}>
+      {a.events.map((e, i) => (
+        <div key={i}>{line(e)}</div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The top of the day board: the morning's news, then yesterday's vote. The day
+ * opens by itself, so this is where everyone first hears what the night did.
+ */
+export function MorningNews({ view }: { view: PlayerView }) {
+  const dawn = view.announcement?.kind === "dawn";
+  return (
+    <>
+      {dawn && (
+        <>
+          <div className="phase-banner">
+            <div className="big">🌅</div>
+            <h2>Morning of day {view.round}</h2>
+          </div>
+          <NewsCard view={view} />
+        </>
+      )}
+      <TownNews
+        log={dawn ? view.log.filter((e) => e.round !== view.round) : view.log}
+        voteHistory={view.voteHistory}
+        round={view.round}
+        players={view.players}
+      />
+    </>
+  );
+}
+
+/**
+ * What just happened — the dawn, or a vote's result — read out to everyone
+ * before play moves on, then whether the game is over. Dead players' roles are
+ * named only when the setup reveals roles on death: a wolf's view also knows
+ * its packmates, so going by the view alone would make some phones say more
+ * than others. The host taps through for the table.
+ */
+export function AnnouncementScreen({
+  view,
+  onContinue,
+  privateNews = true,
+}: {
+  view: PlayerView;
+  onContinue: (() => void) | null;
+  /** Show this player's own overnight news (off on a shared pass-the-device screen). */
+  privateNews?: boolean;
+}) {
+  const a = view.announcement!;
   const next =
     a.next === "gameOver"
       ? { line: `Game over — ${winnerHeadline(view, a.winner, a.soloWinnerId)}`, button: "See the final reveal" }
@@ -457,11 +496,7 @@ export function AnnouncementScreen({
         <div className="big">{a.kind === "dawn" ? "🌅" : "⚖️"}</div>
         <h2>{a.kind === "dawn" ? `Morning of day ${a.round}` : "The town has voted"}</h2>
       </div>
-      <div className="card tight stack" style={{ gap: 10 }}>
-        {a.events.map((e, i) => (
-          <div key={i}>{line(e)}</div>
-        ))}
-      </div>
+      <NewsCard view={view} />
       {/* Everyone alive gets a private line at dawn, news or not, so nobody's
           screen is visibly different from their neighbour's. The exception is
           a silenced player: that's public, and "nothing changed" would be wrong. */}
@@ -528,15 +563,17 @@ export function DayBoard({
 }) {
   return (
     <div className="stack">
-      <TownNews log={view.log} voteHistory={view.voteHistory} round={view.round} players={view.players} />
-      <NoticeCard view={view} />
-      {/* If it's you, the strip at the top of the page says so. */}
-      {!silencedToday(view) && <ColdShoulderNote view={view} />}
+      <MorningNews view={view} />
+      {/* Everyone gets a private line, news or not, so nobody's screen is
+          visibly different from their neighbour's. The exception is a silenced
+          player: that's public, and "nothing changed" would be wrong. */}
+      <NoticeCard view={view} always={!silencedToday(view)} />
+      <ColdShoulderNote view={view} skipYou={silencedToday(view)} />
       <InspectHistory view={view} />
       <DetectionHistory view={view} />
       {view.config.chat !== false && <ChatPanel view={view} send={send} />}
       <PlayerList players={view.players} youId={view.you.id} showPresence={isHost} />
-      <RolesInPlay roleIds={view.possibleRoles} />
+      <RolesInPlay view={view} />
       <OpenTheVote view={view} send={send} />
     </div>
   );
@@ -702,9 +739,17 @@ export function VoteOrder({ view, name }: { view: PlayerView; name: (id: string)
 }
 
 /** Public banner: who's getting the cold shoulder today (the Gossip's mark). */
-export function ColdShoulderNote({ view }: { view: PlayerView }) {
-  if (view.silencedIds.length === 0) return null;
-  const names = view.silencedIds.map((id) => nameOf(view.players, id));
+export function ColdShoulderNote({
+  view,
+  skipYou = false,
+}: {
+  view: PlayerView;
+  /** Leave yourself out, when the strip at the top of the page already says so. */
+  skipYou?: boolean;
+}) {
+  const ids = view.silencedIds.filter((id) => !(skipYou && id === view.you.id));
+  if (ids.length === 0) return null;
+  const names = ids.map((id) => nameOf(view.players, id));
   return (
     <div className="card tight small">
       🗣️ The rumor mill has been busy. Getting the cold shoulder today — no talking, no vote: <b>{names.join(", ")}</b>

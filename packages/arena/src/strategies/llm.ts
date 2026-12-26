@@ -433,7 +433,7 @@ function setup(view: PlayerView): string {
   const sel = view.config.selection;
   if (sel.mode === "pool") {
     const names = view.possibleRoles.filter((id) => id !== "werewolf").map((id) => ROLES[id]?.name ?? id).join(", ");
-    parts.push(`Everyone else is drawn from: ${names}.`);
+    parts.push(`Everyone else is drawn from: ${names}.${sel.repeats ? " There may be two of the same role." : ""}`);
   } else {
     const named = Object.entries(sel.roleCounts)
       .filter(([, n]) => n > 0)

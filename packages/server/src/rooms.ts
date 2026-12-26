@@ -5,10 +5,12 @@ import {
   ROOM_CODE_LENGTH,
   type AnyGameModule,
   type ClientMessage,
+  type PushSubscriptionInfo,
   type RosterEntry,
   type RoomInfo,
   type ServerMessage,
 } from "@party/core";
+import { parseSubscription, type PushSender } from "./push.js";
 
 export interface Client {
   send(msg: ServerMessage): void;
@@ -76,6 +78,8 @@ export interface RoomSnapshot {
   devices: [string, string][];
   /** Players who tapped Leave mid-game (absent in older saves). */
   left?: string[];
+  /** Phones to notify, by player (absent in older saves). */
+  push?: [string, PushSubscriptionInfo][];
 }
 
 /**
@@ -99,6 +103,8 @@ export class Room {
    * rematch drops them — unlike someone whose phone merely went to sleep.
    */
   private left = new Set<string>();
+  /** playerId -> their phone's push subscription. Never sent out. */
+  private push = new Map<string, PushSubscriptionInfo>();
   /** When the room last became empty (for sweeping), or null while occupied. */
   emptySince: number | null = null;
   /** Pending hand-off while the host is away, or null. */
@@ -107,7 +113,8 @@ export class Room {
   constructor(
     readonly code: string,
     readonly game: AnyGameModule,
-    private readonly onFinish?: GameFinishedHook
+    private readonly onFinish?: GameFinishedHook,
+    private readonly sendPush?: PushSender
   ) {}
 
   /** Everything needed to bring this room back after a restart. */
@@ -123,6 +130,7 @@ export class Room {
       tokens: [...this.tokens],
       devices: [...this.devices],
       left: [...this.left],
+      push: [...this.push],
     };
   }
 
@@ -131,9 +139,15 @@ export class Room {
    * the seat their browser saved — so the room starts its empty-room grace
    * period now. Throws if the save doesn't fit this server's game.
    */
-  static restore(snap: RoomSnapshot, game: AnyGameModule, onFinish?: GameFinishedHook, now = Date.now()): Room {
+  static restore(
+    snap: RoomSnapshot,
+    game: AnyGameModule,
+    onFinish?: GameFinishedHook,
+    now = Date.now(),
+    sendPush?: PushSender
+  ): Room {
     if ((game.stateVersion ?? 0) !== snap.stateVersion) throw new Error("saved with a different state version");
-    const room = new Room(snap.code, game, onFinish);
+    const room = new Room(snap.code, game, onFinish, sendPush);
     for (const p of snap.players) room.players.push({ ...p, connected: false });
     room.state = snap.state;
     room.lastConfig = snap.lastConfig;
@@ -141,6 +155,7 @@ export class Room {
     room.tokens = new Map(snap.tokens);
     room.devices = new Map(snap.devices);
     room.left = new Set(snap.left ?? []);
+    room.push = new Map(snap.push ?? []);
     room.emptySince = now;
     if (room.state !== null) {
       // Prove the game can still read it before anyone tries to play on it.
@@ -249,7 +264,14 @@ export class Room {
     };
 
     switch (msg.type) {
+      case "pushSubscribe": {
+        const sub = parseSubscription(msg.subscription);
+        if (sub) this.push.set(playerId, sub);
+        else this.push.delete(playerId);
+        return;
+      }
       case "leave": {
+        this.push.delete(playerId);
         const client = this.clients.get(playerId);
         // Mid-game the seat stays (the game still counts it); it's just empty.
         if (client) this.disconnect(client);
@@ -329,7 +351,9 @@ export class Room {
   /** Move to a new game state, filing a record exactly once as a game ends. */
   private setState(next: unknown) {
     const wasOver = this.state !== null && this.game.isOver(this.state);
+    const before = this.state;
     this.state = next;
+    this.nudge(before, next);
     if (!wasOver && this.game.isOver(next)) {
       // Bookkeeping must never break a game, so a failure here is swallowed.
       try {
@@ -342,6 +366,27 @@ export class Room {
     this.broadcast();
   }
 
+  /** Notify the phone of anyone who has just been asked to do something new. */
+  private nudge(before: unknown, after: unknown) {
+    if (!this.sendPush || !this.game.nudge) return;
+    for (const [id, sub] of this.push) {
+      if (!this.seatIds.includes(id)) continue;
+      try {
+        const now = this.game.nudge(after, id);
+        if (!now || (before !== null && this.game.nudge(before, id)?.key === now.key)) continue;
+        // Never waited on: a slow push service mustn't hold up the game.
+        this.sendPush(sub, now).then(
+          (alive) => {
+            if (!alive && this.push.get(id) === sub) this.push.delete(id);
+          },
+          (err) => console.error("Push failed:", (err as Error).message)
+        );
+      } catch (err) {
+        console.error("Could not nudge a player:", err);
+      }
+    }
+  }
+
   private remove(playerId: string) {
     const i = this.players.findIndex((p) => p.id === playerId);
     if (i < 0) return;
@@ -349,6 +394,7 @@ export class Room {
     this.clients.delete(playerId);
     this.tokens.delete(playerId);
     this.devices.delete(playerId);
+    this.push.delete(playerId);
     if (gone.isHost) this.reassignHostFrom(playerId);
   }
 
@@ -414,7 +460,11 @@ export class RoomManager {
   private readonly games: Map<string, AnyGameModule>;
 
   /** @param onFinish called once per finished game, with the ids in seat order. */
-  constructor(games: readonly AnyGameModule[], private readonly onFinish?: GameFinishedHook) {
+  constructor(
+    games: readonly AnyGameModule[],
+    private readonly onFinish?: GameFinishedHook,
+    private readonly sendPush?: PushSender
+  ) {
     this.games = new Map(games.map((g) => [g.id, g]));
   }
 
@@ -423,7 +473,7 @@ export class RoomManager {
     if (!game) throw new GameError("No such game.");
     let code = randomCode();
     while (this.rooms.has(code)) code = randomCode();
-    const room = new Room(code, game, this.onFinish);
+    const room = new Room(code, game, this.onFinish, this.sendPush);
     this.rooms.set(code, room);
     return room;
   }
@@ -446,7 +496,7 @@ export class RoomManager {
       try {
         if (!game) throw new Error(`unknown game ${snap?.game}`);
         if (this.rooms.has(snap.code)) throw new Error("code already in use");
-        this.rooms.set(snap.code, Room.restore(snap, game, this.onFinish, now));
+        this.rooms.set(snap.code, Room.restore(snap, game, this.onFinish, now, this.sendPush));
         restored++;
       } catch (err) {
         skipped++;

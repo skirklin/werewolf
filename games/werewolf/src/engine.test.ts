@@ -15,6 +15,7 @@ import {
 } from "./engine.js";
 import { projectView, publicPlayers } from "./views.js";
 import { toEngineAction } from "./module.js";
+import { onWolfTeam } from "./roles.js";
 import { maxWolfTeam, recommendedConfig, validateConfig, dealRoles, werewolfRange, deckBalance, dealPreview, possibleRoles, BALANCE_TOLERANCE } from "./setup.js";
 import { makeRng } from "@party/core";
 
@@ -141,6 +142,40 @@ describe("role selection", () => {
     expect(counts.villager).toBe(3);
     expect(possibleRoles(config, 7)).toContain("villager");
     expect(possibleRoles(pool(["seer", "doctor", "hunter", "witch", "detective"]), 7)).not.toContain("villager");
+  });
+
+  describe("with repeats allowed", () => {
+    const repeating = (c: GameConfig): GameConfig => ({ ...c, selection: { ...c.selection, repeats: true } as GameConfig["selection"] });
+
+    it("deals some specials twice, never more, keeping the wolf cap and the balance", () => {
+      const doubled = new Set<string>();
+      for (let n = 5; n <= 16; n++)
+        for (let seed = 1; seed <= 40; seed++) {
+          const config = repeating(AUTO);
+          const deck = dealRoles(seats(n), config, makeRng(seed)).map((p) => p.roleId!);
+          expect(deck).toHaveLength(n);
+          expect(deck).toContain("werewolf");
+          expect(deck.filter(onWolfTeam).length).toBeLessThanOrEqual(maxWolfTeam(n));
+          expect(Math.abs(deckBalance(deck, config))).toBeLessThanOrEqual(BALANCE_TOLERANCE);
+          for (const [id, c] of Object.entries(countRoles(deck.map((roleId) => ({ roleId }) as Player))))
+            if (id !== "werewolf" && id !== "villager") {
+              expect(c).toBeLessThanOrEqual(2);
+              if (c === 2) doubled.add(id);
+            }
+        }
+      expect(doubled.size).toBeGreaterThan(10);
+    });
+
+    it("lists Villagers as possible only if two of everything still can't fill the table", () => {
+      expect(possibleRoles(repeating(pool(["seer", "doctor", "hunter"])), 7)).not.toContain("villager");
+      expect(possibleRoles(repeating(pool(["seer", "doctor"])), 7)).toContain("villager");
+    });
+
+    it("off deals exactly what a setup from before the option did", () => {
+      const off: GameConfig = { ...AUTO, selection: { mode: "pool", overrides: {}, repeats: false } };
+      for (let seed = 1; seed <= 20; seed++)
+        expect(dealRoles(seats(9), off, makeRng(seed))).toEqual(dealRoles(seats(9), AUTO, makeRng(seed)));
+    });
   });
 
   it("pool mode: a pool larger than the table only draws what fits", () => {

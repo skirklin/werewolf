@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { normalizeRoomCode, ROOM_CODE_LENGTH, type RoomInfo } from "@party/core";
 import { useRoom, type RoomConnection } from "./net.js";
+import { TurnAlerts, useAlerts, type Alerts } from "./alerts.js";
 import type { ClientGame } from "./game.js";
 import { gameById } from "../games/index.js";
 
@@ -16,6 +17,7 @@ import { gameById } from "../games/index.js";
 export function Online({ game, onExit }: { game?: ClientGame; onExit: (gameId?: string) => void }) {
   const net = useRoom();
   const { room, view, code, error } = net;
+  const alerts = useAlerts(net);
   // Leaving clears saved creds so a reload doesn't auto-rejoin a finished game.
   const exit = () => {
     const left = room?.game ?? game?.id;
@@ -29,7 +31,7 @@ export function Online({ game, onExit }: { game?: ClientGame; onExit: (gameId?: 
   if (!playing)
     return <Centered title="This room is for a game this app can't show yet." onExit={exit} error={error} />;
   const isHost = room.players.some((p) => p.id === net.playerId && p.isHost);
-  if (room.phase === "lobby") return <Lobby game={playing} room={room} net={net} isHost={isHost} onExit={exit} />;
+  if (room.phase === "lobby") return <Lobby game={playing} room={room} net={net} alerts={alerts} isHost={isHost} onExit={exit} />;
   if (!view) return <Centered title="Starting…" onExit={exit} error={error} />;
 
   const Table = playing.Table;
@@ -46,6 +48,8 @@ export function Online({ game, onExit }: { game?: ClientGame; onExit: (gameId?: 
         playAgain={() => net.send({ type: "playAgain" })}
         onExit={exit}
       />
+      {/* Mid-game only while it's still to be decided; the lobby has the off switch. */}
+      {alerts.status !== "on" && alerts.status !== "blocked" && <TurnAlerts alerts={alerts} />}
     </div>
   );
 }
@@ -208,12 +212,14 @@ function Lobby({
   game,
   room,
   net,
+  alerts,
   isHost,
   onExit,
 }: {
   game: ClientGame;
   room: RoomInfo;
   net: RoomConnection;
+  alerts: Alerts;
   isHost: boolean;
   onExit: () => void;
 }) {
@@ -246,6 +252,8 @@ function Lobby({
             ))}
           </div>
         </div>
+
+        <TurnAlerts alerts={alerts} />
 
         {Notes && <Notes />}
 

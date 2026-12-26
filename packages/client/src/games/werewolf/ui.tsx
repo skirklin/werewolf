@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ROLES, type Phase, type PlayerView, type PublicPlayer, type LogEntry, type VoteRecord } from "@party/werewolf";
+import { ROLES, allowsRepeats, turnKey, type Phase, type PlayerView, type PublicPlayer, type LogEntry, type VoteRecord } from "@party/werewolf";
 
 type Named = { id: string; name: string };
 
@@ -62,6 +62,17 @@ export function useSilencedTheme(silenced: boolean) {
   }, [silenced]);
 }
 
+/**
+ * Buzz the phone when it's your turn. Android only: iPhone browsers have no
+ * vibration, so every phone's screen flashes too (see turn-flash).
+ */
+export function useTurnBuzz(view: PlayerView) {
+  const key = turnKey(view);
+  useEffect(() => {
+    if (key) navigator.vibrate?.([200, 100, 200]);
+  }, [key]);
+}
+
 /** Which night or day it is, and whether the table may talk. */
 export function timeLabel(time: "day" | "night", round: number): string {
   if (time === "night") return `🌙 ${round > 0 ? `Night ${round}` : "Before nightfall"} · no talking`;
@@ -77,36 +88,70 @@ export function TimeBadge({ phase, round, silenced = false }: { phase: Phase; ro
 /** Log entries that belong to a day's vote (as opposed to a night). */
 const DAY_EVENTS = new Set<LogEntry["type"]>(["lynch", "voteTie", "hunterShot", "spared", "cleared"]);
 
-/**
- * What the town wakes up to: last night's outcome and yesterday's vote, with
- * everything older folded away. The full record is a tap away.
- */
-export function TownNews({
-  log,
-  voteHistory,
-  round,
-  players,
-}: {
+/** What the town woke up to, as of `round`: last night's outcome and yesterday's vote. */
+const isLatest = (e: LogEntry, round: number) =>
+  e.round === round || (e.round === round - 1 && (DAY_EVENTS.has(e.type) || (e.type === "noDeath" && e.cause === "lynch")));
+
+interface PublicHistory {
   log: LogEntry[];
   voteHistory: VoteRecord[];
   round: number;
   players: PublicPlayer[];
-}) {
-  const [all, setAll] = useState(false);
-  const recent = (e: LogEntry) =>
-    e.round === round || (e.round === round - 1 && (DAY_EVENTS.has(e.type) || (e.type === "noDeath" && e.cause === "lynch")));
-  const shownLog = all ? log : log.filter(recent);
-  const shownVotes = all ? voteHistory : voteHistory.filter((v) => v.round === round - 1);
-  const hasEarlier = log.some((e) => !recent(e) && describe(e, () => "") !== null) || voteHistory.length > shownVotes.length;
+}
+
+/** The latest news, for the top of the day board. Older days are in StorySoFar. */
+export function TownNews({ log, voteHistory, round, players }: PublicHistory) {
   return (
     <div className="stack" style={{ gap: 8 }}>
-      <LogFeed log={shownLog} players={players} limit={all ? 50 : 8} />
-      <VoteHistory history={shownVotes} players={players} />
-      {hasEarlier && (
-        <button className="ghost small" style={{ alignSelf: "center" }} onClick={() => setAll((v) => !v)}>
-          {all ? "Show just the latest" : "Show earlier days"}
-        </button>
-      )}
+      <LogFeed log={log.filter((e) => isLatest(e, round))} players={players} />
+      <VoteHistory history={voteHistory.filter((v) => v.round === round - 1)} players={players} />
+    </div>
+  );
+}
+
+/**
+ * Everything public that has happened, newest day first, with who voted for
+ * whom. Always open, at the foot of every screen, so nobody has to tap or wait
+ * for the day to look something up. The same for everyone, so it's safe on a
+ * night screen too.
+ */
+export function StorySoFar({
+  log,
+  voteHistory,
+  round,
+  players,
+  skipLatest = false,
+}: PublicHistory & {
+  /** Leave out what TownNews already shows on the same screen. */
+  skipLatest?: boolean;
+}) {
+  const name = (id: string) => nameOf(players, id);
+  const days = [];
+  for (let r = round; r >= 1; r--) {
+    const lines = log
+      .filter((e) => e.round === r && !(skipLatest && isLatest(e, round)))
+      .map((e) => describe(e, name))
+      .filter((x): x is string => x !== null);
+    const vote = skipLatest && r === round - 1 ? undefined : voteHistory.find((v) => v.round === r);
+    if (lines.length || vote) days.push({ r, lines, vote });
+  }
+  if (days.length === 0) return null;
+  return (
+    <div className="card tight stack">
+      <b>📜 {skipLatest ? "Earlier" : "The story so far"}</b>
+      {days.map(({ r, lines, vote }) => (
+        <div key={r} className="stack story-day" style={{ gap: 6 }}>
+          {lines.map((l, i) => (
+            <div key={i} className="small">{l}</div>
+          ))}
+          {vote && (
+            <>
+              <div className="small muted">Day {r} vote</div>
+              <BallotLines votes={vote.votes} name={name} />
+            </>
+          )}
+        </div>
+      ))}
     </div>
   );
 }
@@ -117,7 +162,8 @@ export function TownNews({
  * to hand without crowding the screen. Tap a role to read what it does, so
  * players can answer "wait, what does the Witch do?" themselves.
  */
-export function RolesInPlay({ roleIds, open = false }: { roleIds: string[]; open?: boolean }) {
+export function RolesInPlay({ view, open = false }: { view: PlayerView; open?: boolean }) {
+  const roleIds = view.possibleRoles;
   const [expanded, setExpanded] = useState(open);
   const [shown, setShown] = useState<string | null>(null);
   if (roleIds.length === 0) return null;
@@ -158,7 +204,8 @@ export function RolesInPlay({ roleIds, open = false }: { roleIds: string[]; open
         </div>
       )}
       <div className="muted small">
-        Not every role listed is necessarily in this game. Everyone acts at once at night, and what happens lands at dawn,
+        Not every role listed is necessarily in this game.
+        {allowsRepeats(view.config) && " There may be two of the same role."} Everyone acts at once at night, and what happens lands at dawn,
         so a vision shows the table as it stood at nightfall.
       </div>
     </div>

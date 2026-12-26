@@ -63,8 +63,6 @@ describe("the night waits for results to be read", () => {
     expect(projectView(s, "p0").nightAwaitingAck).toBe(false);
 
     s = act(s, "p1", { type: "nightAck" });
-    expect(s.phase).toBe("announce"); // dawn
-    s = dawn(s);
     expect(s.phase).toBe("dayDiscussion");
   });
 
@@ -76,8 +74,6 @@ describe("the night waits for results to be read", () => {
     s = idleRest(s);
     expect(s.phase).toBe("night");
     s = act(s, "p1", { type: "nightAck" });
-    expect(s.phase).toBe("announce"); // dawn
-    s = dawn(s);
     expect(s.phase).toBe("dayDiscussion");
   });
 
@@ -86,8 +82,6 @@ describe("the night waits for results to be read", () => {
     s = act(s, "p1", { type: "nightChoice", targetId: "p2" });
     s = act(s, "p0", { type: "nightChoice", targetId: "p3" });
     s = act(s, "p0", { type: "endNight" });
-    expect(s.phase).toBe("announce"); // dawn
-    s = dawn(s);
     expect(s.phase).toBe("dayDiscussion");
   });
 });
@@ -146,8 +140,6 @@ describe("no cross-player information at night", () => {
     s = idleRest(s);
     expect(s.phase).toBe("night"); // still waiting on the Witch
     s = act(s, "p1", { type: "witchAction" });
-    expect(s.phase).toBe("announce"); // dawn
-    s = dawn(s);
     expect(s.phase).toBe("dayDiscussion");
   });
 
@@ -239,8 +231,6 @@ describe("everyone taps something at night", () => {
     expect(s.phase).toBe("night"); // p3 hasn't tapped yet
     expect(projectView(s, "p2").idlePrompt).toBeNull();
     s = act(s, "p3", { type: "nightIdle", targetId: "p0" });
-    expect(s.phase).toBe("announce"); // dawn
-    s = dawn(s);
     expect(s.phase).toBe("dayDiscussion");
   });
 
@@ -303,6 +293,34 @@ function voteOrderOn(s: GameState): string[] {
   return reduce({ ...s, phase: "dayDiscussion" }, { type: "startVote" }).voteOrder;
 }
 
+describe("the day starts by itself", () => {
+  it("opens as the last player finishes the night, with the news on the board until the vote", () => {
+    let s = gameWith(["werewolf", "villager", "villager", "villager", "villager", "villager"]);
+    s = idleRest(act(s, "p0", { type: "nightChoice", targetId: "p5" }));
+    expect(s.phase).toBe("dayDiscussion");
+    expect(projectView(s, "p1").announcement).toMatchObject({ kind: "dawn", events: [{ t: "killed", playerId: "p5" }] });
+  });
+
+  it("also opens when the host ends the night early", () => {
+    const s = act(gameWith(["werewolf", "villager", "villager", "villager", "villager"]), "p0", { type: "endNight" });
+    expect(s.phase).toBe("dayDiscussion");
+  });
+
+  it("still stops at a dawn that ends the game", () => {
+    let s = gameWith(["werewolf", "villager", "villager"]);
+    s = idleRest(act(s, "p0", { type: "nightChoice", targetId: "p2" }));
+    expect(s.phase).toBe("announce");
+    expect(s.announcement).toMatchObject({ next: "gameOver", winner: "werewolf" });
+  });
+
+  it("a game saved at the old dawn stop can still be moved on", () => {
+    let s = gameWith(["werewolf", "villager", "villager", "villager", "villager"]);
+    s = reduce(s, { type: "endNight" });
+    expect(s.phase).toBe("announce");
+    expect(act(s, "p0", { type: "proceed" }).phase).toBe("dayDiscussion");
+  });
+});
+
 describe("the vote's result is announced before the game moves on", () => {
   const toVote = (roles: string[]) => {
     let s = gameWith(roles);
@@ -346,8 +364,6 @@ describe("one-time powers can wait for the right night", () => {
     expect(projectView(s, "p1").nightPrompt).toMatchObject({ kind: "swap", canSkip: true });
     s = act(s, "p1", { type: "nightSkip" }); // night 1: save it
     s = idleRest(s);
-    expect(s.phase).toBe("announce"); // dawn
-    s = dawn(s);
     expect(s.phase).toBe("dayDiscussion");
     expect(s.used["p1"]).toBeFalsy();
     s = act(s, "p0", { type: "startVote" });
@@ -375,8 +391,6 @@ describe("one-time powers can wait for the right night", () => {
     s = act(s, "p1", { type: "nightSkip" });
     s = act(s, "p0", { type: "nightChoice", targetId: "p6" });
     s = idleRest(s);
-    expect(s.phase).toBe("announce"); // dawn
-    s = dawn(s);
     expect(s.phase).toBe("dayDiscussion");
     expect(s.used["p1"]).toBeFalsy(); // not spent
     expect(s.players.filter((p) => p.roleId === "werewolf")).toHaveLength(1);
@@ -395,16 +409,15 @@ describe("the Witch's heal", () => {
   });
 });
 
-describe("dawn is announced before the day begins", () => {
+describe("the dawn news", () => {
   it("says who the wolves took, and whether the game goes on", () => {
     let s = gameWith(["werewolf", "villager", "villager", "villager", "villager"]);
     s = act(s, "p0", { type: "nightChoice", targetId: "p3" });
     s = idleRest(s);
-    expect(s.phase).toBe("announce");
+    expect(s.phase).toBe("dayDiscussion");
     expect(projectView(s, "p1").announcement).toEqual({
       kind: "dawn", round: 1, events: [{ t: "killed", playerId: "p3" }], next: "day", winner: null, soloWinnerId: null,
     });
-    expect(() => act(s, "p1", { type: "proceed" })).toThrow(/host/i);
   });
 
   it("a night that ends the game is announced, then the game ends", () => {
@@ -443,7 +456,6 @@ describe("private dawn notices", () => {
       { t: "killed", playerId: "p6" },
       { t: "died", playerId: "p1" },
     ]);
-    s = act(s, "p0", { type: "proceed" });
     expect(projectView(s, "p4").myNotice).not.toBeNull(); // still there to re-read all day
     s = act(s, "p0", { type: "startVote" });
     s = voteInOrder(s, {});

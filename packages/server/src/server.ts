@@ -9,6 +9,7 @@ import { aggregate, parseGameRecord, werewolfModule, type GameRecord } from "@pa
 import { foulplayModule } from "@party/foulplay";
 import { RoomManager, type Client, type Room } from "./rooms.js";
 import { GameStore } from "./store.js";
+import { loadPushKeys, webPushSender, type PushSender } from "./push.js";
 import { RoomStore } from "./roomstore.js";
 
 /** Every game this server can host. */
@@ -35,6 +36,8 @@ export interface AppOptions {
   roomSaveIntervalMs?: number;
   /** Override the current client build id (tests). Defaults to the dist's version.json. */
   build?: string | null;
+  /** Override how phone notifications are sent (tests). */
+  sendPush?: PushSender;
 }
 
 /** Biggest game record we'll accept from a client, in bytes. */
@@ -49,13 +52,14 @@ const SUBMIT_WINDOW_MS = 60 * 60_000;
 export async function createApp(opts: AppOptions = {}): Promise<FastifyInstance> {
   const dataDir = opts.dataDir === undefined ? process.env.WEREWOLF_DATA_DIR : opts.dataDir;
   const store = await GameStore.open(dataDir);
+  const pushKeys = loadPushKeys(dataDir);
   // Only Werewolf keeps stats so far; the store and the stats API are its.
   const manager = new RoomManager(GAMES, (game, record, playerIds) => {
     if (game.id !== werewolfModule.id || !record) return;
     const stamped = { ...(record as GameRecord), finishedAt: stamp() };
     store.add(stamped);
     opts.onGameFinished?.(stamped, playerIds);
-  });
+  }, opts.sendPush ?? webPushSender(pushKeys));
   const sweep = setInterval(() => manager.sweep(), 60_000);
   sweep.unref();
 
@@ -90,6 +94,9 @@ export async function createApp(opts: AppOptions = {}): Promise<FastifyInstance>
   const build = opts.build !== undefined ? opts.build : shouldServe ? readBuildId() : null;
 
   app.get("/api/health", async () => ({ ok: true }));
+
+  /** What a page needs to subscribe its phone to this server's notifications. */
+  app.get("/api/push-key", async () => ({ key: pushKeys.publicKey }));
 
   app.get("/api/catalog", async () =>
     GAMES.map((g) => ({ id: g.id, name: g.name, minPlayers: g.minPlayers, maxPlayers: g.maxPlayers }))

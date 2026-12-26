@@ -220,8 +220,6 @@ describe("websocket transport", () => {
       const idle = await s.awaitView((v) => v.phase === "night" && !!v.idlePrompt);
       s.act({ type: "nightIdle", targetId: idle.idlePrompt!.targetIds[0] });
     }
-    await host.awaitView((v) => v.phase === "announce");
-    host.act({ type: "proceed" });
     await host.awaitView((v) => v.phase === "dayDiscussion");
 
     // The dead villager's own socket should now see itself as dead.
