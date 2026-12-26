@@ -14,7 +14,7 @@ import type {
   Notice,
   NightActionKind,
 } from "./types.js";
-import { getRole } from "./roles.js";
+import { getRole, onWolfTeam } from "./roles.js";
 import { possibleRoles } from "./setup.js";
 import {
   living,
@@ -126,6 +126,8 @@ export interface PlayerView {
   myMark: PlayerId | null;
   /** Your seer inspections across all rounds (only yours). */
   myInspects: InspectResult[];
+  /** What your pack's Wolf Seer has found (the wolf team only; never your own readings). */
+  packInspects: InspectResult[];
   /** Your detective readings across all rounds (only yours). */
   myDetections: DetectionResult[];
   /** Who has read their role card (phase "roleReveal"; public — everyone has a card). */
@@ -286,6 +288,9 @@ export function projectView(state: GameState, viewerId: PlayerId): PlayerView {
   const myMark = state.hunterMark[viewerId] ?? null;
 
   const myInspects = state.inspects.filter((r) => r.seerId === viewerId);
+  // By real role: a Drunk with an imagined pack gets nothing.
+  const packInspects =
+    you.roleId && onWolfTeam(you.roleId) ? state.inspects.filter((r) => r.pack && r.seerId !== viewerId) : [];
   const myDetections = state.detections.filter((r) => r.detectiveId === viewerId);
 
   const voteTally: Record<PlayerId, number> = {};
@@ -315,6 +320,7 @@ export function projectView(state: GameState, viewerId: PlayerId): PlayerView {
     idlePrompt,
     myMark,
     myInspects,
+    packInspects,
     myDetections,
     ready: state.phase === "roleReveal" ? [...state.ready] : [],
     redeals: state.redeals,

@@ -152,6 +152,21 @@ function poolCards(pool: readonly string[], config: GameConfig): string[] {
   return Array.from({ length: allowsRepeats(config) ? MAX_COPIES : 1 }, () => pool).flat();
 }
 
+/**
+ * The most information roles (RoleDef.info) a pool deal uses. In the first 33
+ * recorded games the village won all 7 where three were dealt, and about half
+ * of the rest.
+ */
+export function maxInfoRoles(playerCount: number): number {
+  return Math.max(2, Math.floor(playerCount / 4));
+}
+
+/** These cards without the information roles past the cap. Keeps their order. */
+function capInfo(cards: readonly string[], playerCount: number): string[] {
+  let left = maxInfoRoles(playerCount);
+  return cards.filter((id) => !getRole(id).info || left-- > 0);
+}
+
 /** The pool's wolf-team specials (they take wolf seats) and the rest (village and solo). */
 function splitPool(pool: readonly string[]) {
   return { wolfSpecials: pool.filter(onWolfTeam), restPool: pool.filter((id) => !onWolfTeam(id)) };
@@ -162,7 +177,8 @@ function splitPool(pool: readonly string[]) {
  * team size from the wolf share band — Werewolves, plus any wolf-team
  * specials (Infector, Henchman, Poisoner) in some of those seats — then
  * specials in every other seat, never a role twice unless the host allows
- * repeats (then twice at most). Villagers only fill seats
+ * repeats (then twice at most), and no more information roles than
+ * maxInfoRoles. Villagers only fill seats
  * the pool runs out of specials for.
  *
  * Acceptable: within BALANCE_TOLERANCE of the target (or, if the pool can't
@@ -175,20 +191,25 @@ function balancedDecks(config: GameConfig, playerCount: number, rng: () => numbe
   const pool = rolePool(sel, playerCount, config.revealRoleOnDeath);
   const { wolfSpecials, restPool } = splitPool(poolCards(pool, config));
   const wolves = werewolfRange(sel, playerCount);
+  const fewestRealWolves = Math.min(wolves.min, Math.max(1, maxWolfTeam(playerCount) - 1));
   const target = balanceTarget(sel);
   const randInt = (lo: number, hi: number) => lo + Math.floor(rng() * (hi - lo + 1));
   const decks: { deck: string[]; off: number }[] = [];
   for (let i = 0; i < CANDIDATE_DECKS; i++) {
     const wolfCount = randInt(wolves.min, wolves.max);
     const restSeats = Math.max(0, playerCount - wolfCount);
-    const k = Math.min(restPool.length, restSeats);
     // Always at least one plain Werewolf, so the pack has a killer.
     const nWolfSpecials = randInt(0, Math.min(wolfSpecials.length, Math.max(0, wolfCount - 1)));
+    const drawn = shuffle(wolfSpecials, rng).slice(0, nWolfSpecials);
+    // A Henchman joins the pack rather than thinning it: the town only has to
+    // find the real wolves, and one of those is too easy to catch at a big table.
+    if (wolfCount - drawn.filter((id) => !isWolf(id)).length < fewestRealWolves) continue;
+    const rest = capInfo(shuffle(restPool, rng), playerCount).slice(0, restSeats);
     const deck = [
-      ...shuffle(wolfSpecials, rng).slice(0, nWolfSpecials),
+      ...drawn,
       ...Array<string>(wolfCount - nWolfSpecials).fill("werewolf"),
-      ...shuffle(restPool, rng).slice(0, k),
-      ...Array<string>(restSeats - k).fill(VILLAGER_ROLE_ID),
+      ...rest,
+      ...Array<string>(restSeats - rest.length).fill(VILLAGER_ROLE_ID),
     ];
     decks.push({ deck, off: Math.abs(deckBalance(deck, config) - target) });
   }
@@ -256,7 +277,7 @@ export function possibleRoles(config: GameConfig, playerCount: number): string[]
     // Seats the pool's specials can't fill go to Villagers,
     // so they're possible even when the Villager isn't ticked.
     const { restPool } = splitPool(poolCards(pool, config));
-    if (restPool.length < playerCount - werewolfRange(sel, playerCount).min) ids.add(VILLAGER_ROLE_ID);
+    if (capInfo(restPool, playerCount).length < playerCount - werewolfRange(sel, playerCount).min) ids.add(VILLAGER_ROLE_ID);
   }
   // Wolves first, then village, then solo — the order players read a setup in.
   const rank = { werewolf: 0, village: 1, solo: 2 } as const;

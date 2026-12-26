@@ -461,16 +461,19 @@ function nightChoice(state: GameState, actorId: PlayerId, targetId: PlayerId): G
   const step = openStep(state, actorId);
   assert(validNightTargets(state, actorId).some((t) => t.id === targetId), "You can't pick them tonight.");
   if (step.kind === "inspect") {
-    const format = getRole(step.roleId).night!.reveal ?? "exactRole";
+    const { reveal: format = "exactRole", sharedWithPack } = getRole(step.roleId).night!;
     const roleId = apparentRole(playerById(state, targetId)!.roleId!);
+    const fake = fabricatedInspect(state.seed, state.round, targetId, format);
     const reveal = isPowerless(state, actorId)
-      ? fabricatedInspect(state.seed, state.round, targetId, format)
+      ? sharedWithPack && fake === "werewolf"
+        ? "villager" // the pack knows its own, so a stranger who's a wolf would give the fake away
+        : fake
       : format === "exactRole"
         ? roleId
         : isWolf(roleId)
           ? "werewolf"
           : "not-werewolf";
-    state = { ...state, inspects: [...state.inspects, { round: state.round, seerId: actorId, targetId, reveal }] };
+    state = { ...state, inspects: [...state.inspects, { round: state.round, seerId: actorId, targetId, reveal, ...(sharedWithPack && { pack: true }) }] };
   }
   return submit(state, step, actorId, { t: "target", target: targetId });
 }
@@ -752,10 +755,11 @@ function endNight(state: GameState): GameState {
   const lastTarget = picksOf(steps.filter((st) => getRole(st.roleId).night?.noRepeat));
   const hunterMark = { ...state.hunterMark, ...picksOf(steps.filter((st) => st.kind === "mark")) };
 
-  const protectedIds = new Set(targetsOf("protect"));
+  const takesTheBite = (s: NightStep) => !!getRole(s.roleId).night?.takesTheBite;
+  const protectedIds = new Set(liveSteps.filter((s) => s.kind === "protect" && !takesTheBite(s)).flatMap(stepTargets));
   // The pack's step: a Drunk Werewolf's own step is empty by now.
   const killStep = liveSteps.find((s) => s.kind === "kill" && Object.keys(s.subs).length);
-  const victimId = killStep ? pluralityTarget(killStep, rng) : null;
+  const attackedId = killStep ? pluralityTarget(killStep, rng) : null;
 
   // Witch: heal the victim and/or poison a player, spending potions.
   const witchPotions = { ...state.witchPotions };
@@ -770,7 +774,7 @@ function endNight(state: GameState): GameState {
       let cur = witchPotions[actorId] ?? { heal: false, poison: false };
       // Drinking it spends it, whether or not the wolves attacked anyone.
       if (sub.heal && cur.heal) {
-        if (victimId && works) protectedIds.add(victimId);
+        if (attackedId && works) protectedIds.add(attackedId);
         cur = { ...cur, heal: false };
       }
       if (sub.poison !== null && cur.poison) {
@@ -780,6 +784,15 @@ function endNight(state: GameState): GameState {
       witchPotions[actorId] = cur;
     }
   }
+
+  // A Bodyguard steps in front of the bite — unless a Doctor or the Witch has
+  // already stopped it. From here on, the Bodyguard is the wolves' victim (and
+  // may be a Doctor's patient too). To the town it's an ordinary kill.
+  const guardId =
+    attackedId && !protectedIds.has(attackedId)
+      ? liveSteps.filter(takesTheBite).flatMap((s) => Object.entries(picksOf([s]))).find(([, ward]) => ward === attackedId)?.[0]
+      : undefined;
+  const victimId = guardId ?? attackedId;
 
   // Assemble deaths. Poison bypasses protection, so a protected wolf-victim who
   // is also poisoned still dies — and must be logged as a death, not "saved".
@@ -799,6 +812,12 @@ function endNight(state: GameState): GameState {
 
   const log = state.log.slice();
   const events: AnnouncementEvent[] = [];
+  // Only where the setup announces saves: beside the Bodyguard's death, a
+  // discreet "quiet night" would make no sense, and give the save away.
+  if (guardId && !deaths.has(attackedId!) && state.config.nightSummary === "detailed") {
+    log.push({ type: "saved", round: state.round, playerId: attackedId! });
+    events.push({ t: "saved", playerId: attackedId! });
+  }
   if (!victimId || turned) {
     log.push({ type: "noDeath", round: state.round, cause: "wolves" });
     events.push({ t: "quiet" });

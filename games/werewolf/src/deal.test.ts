@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { makeRng } from "@party/core";
-import { dealRoles, recommendedConfig, rolePool } from "./setup.js";
-import { poolEligibleRoles } from "./roles.js";
+import { dealRoles, maxInfoRoles, recommendedConfig, rolePool } from "./setup.js";
+import { getRole, isWolf, poolEligibleRoles } from "./roles.js";
 import type { Balance, GameConfig, Player } from "./types.js";
 
 /**
@@ -53,5 +53,24 @@ describe("every role can be dealt", () => {
       .filter((role) => (shares(setup("even", { [role.id]: true }), 7)[role.id] ?? 0) < MIN_SHARE)
       .map((role) => role.id);
     expect(missing).toEqual([]);
+  });
+});
+
+describe("no deal hands the village the game", () => {
+  const decks = (n: number, config: GameConfig) =>
+    Array.from({ length: DEALS }, (_, i) => dealRoles(seats(n), config, makeRng(i + 1)).map((p) => p.roleId!));
+
+  it("caps the information roles at every table size, repeats included", () => {
+    const repeats = setup("even");
+    repeats.selection = { ...repeats.selection, repeats: true } as GameConfig["selection"];
+    for (const config of [setup("even"), setup("village"), repeats])
+      for (let n = 5; n <= 16; n++)
+        for (const deck of decks(n, config)) expect(deck.filter((id) => getRole(id).info).length).toBeLessThanOrEqual(maxInfoRoles(n));
+    expect(maxInfoRoles(9)).toBe(2);
+  });
+
+  it("always deals at least two real wolves from 9 players, Henchman or not", () => {
+    for (let n = 9; n <= 16; n++)
+      for (const deck of decks(n, setup("even", { henchman: true }))) expect(deck.filter(isWolf).length).toBeGreaterThanOrEqual(2);
   });
 });

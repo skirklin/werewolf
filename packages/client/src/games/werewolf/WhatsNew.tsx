@@ -8,6 +8,9 @@ const CHANGELOG: { date: string; changes: string[] }[] = [
   {
     date: "2026-12-26",
     changes: [
+      "🛡️ New: the Bodyguard. Each night they stand watch over a neighbor. If the wolves come for that neighbor, the Bodyguard dies in their place.",
+      "🐾 New: the Wolf Seer. Each night they sniff out one player's true role, and the whole pack sees it. If no other Werewolf is left, they take up the hunt.",
+      "⚖️ Bigger villages were winning too easily. Fewer villagers can now learn who's who in any one game, and a Henchman never leaves a big village with a single real wolf.",
       "🌕 New: the Lycan. A werewolf who wants nothing to do with it: they side with the village, but every power that looks into them finds a werewolf.",
       "👯 New option for the host: allow two of the same role. Two Seers, two Hunters, even two Drunks. It starts switched off.",
       "🌅 The day starts by itself. Once everyone has finished the night, the morning's news is on every screen, with nothing to tap.",

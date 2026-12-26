@@ -188,7 +188,7 @@ describe("role selection", () => {
   });
 
   it("previews what a setup deals as ranges, with its balance", () => {
-    const p = dealPreview(pool(RICH), 9);
+    const p = dealPreview(AUTO, 9);
     expect(p.werewolves).toEqual({ min: 2, max: 3 });
     expect(p.target).toBe(0);
     expect(p.balance.min).toBeGreaterThanOrEqual(-BALANCE_TOLERANCE);

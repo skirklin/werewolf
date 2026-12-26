@@ -127,6 +127,7 @@ describe("assigning playbooks by team", () => {
       chat: [],
       log: [],
       myInspects: [],
+      packInspects: [],
       myDetections: [],
       silencedIds: [],
       voteTally: {},

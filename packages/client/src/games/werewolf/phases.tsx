@@ -60,6 +60,13 @@ const NIGHT_PROMPT: Record<string, string> = {
   block: "Whose supper do you spike? Their power fails tomorrow night. Not the same person two nights running",
 };
 
+/** Where a role's night reads differently from others of its kind. */
+const ROLE_PROMPT: Record<string, string> = {
+  gravedigger: "Choose a grave to dig up",
+  bodyguard: "Who do you stand watch over? If the wolves come for them, you die in their place",
+  wolfSeer: "Whose secret do you sniff out? The whole pack sees what you find",
+};
+
 /** The acting player's night UI, online and pass-the-device. Assumes view.nightPrompt is present. */
 export function NightAction({ view, send }: { view: PlayerView; send: Send }) {
   const prompt = view.nightPrompt!;
@@ -90,7 +97,7 @@ function TargetNightAction({ view, send }: { view: PlayerView; send: Send }) {
       <div className="phase-banner">
         <div className="big">{role.emoji}</div>
         <h2>{role.name}</h2>
-        <p className="muted">{role.night?.targetsDead ? "Choose a grave to dig up" : NIGHT_PROMPT[prompt.kind]}</p>
+        <p className="muted">{ROLE_PROMPT[prompt.roleId] ?? NIGHT_PROMPT[prompt.kind]}</p>
       </div>
       <NoticeCard view={view} />
       {pack.length > 0 && (
@@ -264,9 +271,10 @@ function InspectResultCard({ view }: { view: PlayerView }) {
   if (!last) return null;
   const target = view.players.find((p) => p.id === last.targetId);
   const isWolf = last.reveal === "werewolf";
+  const wolfSide = ROLES[last.reveal]?.team === "werewolf"; // the Infector, the Henchman...
   return (
     <div className="rolecard">
-      <div className="emoji">{isWolf ? "🐺" : "✅"}</div>
+      <div className="emoji">{isWolf ? "🐺" : ROLES[view.you.roleId ?? ""]?.team === "werewolf" || wolfSide ? roleEmoji(last.reveal) : "✅"}</div>
       <div className="rname">{target?.name}</div>
       <div className="blurb">
         {isWolf
@@ -306,13 +314,26 @@ export function NightResult({ view, send }: { view: PlayerView; send: Send }) {
   );
 }
 
-/** Every vision this player has had, night by night. */
+/** Every vision this player has had, night by night — and, for a wolf, what their Wolf Seer has found. */
 export function InspectHistory({ view }: { view: PlayerView }) {
-  if (view.myInspects.length === 0) return null;
+  return (
+    <>
+      <Readings
+        view={view}
+        title={ROLES[view.you.roleId ?? ""]?.night?.targetsDead ? "⚰️ What you've dug up" : "🔮 Your visions"}
+        readings={view.myInspects}
+      />
+      <Readings view={view} title="🐾 What your Wolf Seer found" readings={view.packInspects} />
+    </>
+  );
+}
+
+function Readings({ view, title, readings }: { view: PlayerView; title: string; readings: PlayerView["myInspects"] }) {
+  if (readings.length === 0) return null;
   return (
     <div className="card tight stack">
-      <b>{ROLES[view.you.roleId ?? ""]?.night?.targetsDead ? "⚰️ What you've dug up" : "🔮 Your visions"}</b>
-      {view.myInspects.map((r, i) => {
+      <b>{title}</b>
+      {readings.map((r, i) => {
         const label =
           r.reveal === "werewolf"
             ? "🐺 Werewolf"
@@ -530,7 +551,12 @@ export function NoticeCard({ view, always = false }: { view: PlayerView; always?
       {n.raised && <div>👻 You're back from the dead!</div>}
       {n.promoted && role ? (
         <div>
-          {role.emoji} Your teacher is gone. You're the <b>{role.name}</b> now — your first night with the power is tonight.
+          {role.emoji}{" "}
+          {role.id === "werewolf" ? (
+            <>The pack has nobody left to hunt. You're a <b>Werewolf</b> now, and the kill is yours from tonight.</>
+          ) : (
+            <>Your teacher is gone. You're the <b>{role.name}</b> now — your first night with the power is tonight.</>
+          )}
           <div className="muted small">{role.blurb}</div>
         </div>
       ) : n.infected ? (

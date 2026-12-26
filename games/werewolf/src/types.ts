@@ -45,6 +45,10 @@ export interface NightAbility {
   noRepeat?: boolean;
   /** May be held for a later night ("Not tonight"). */
   optional?: boolean;
+  /** For `protect` roles: the protector dies in the target's place (the Bodyguard). */
+  takesTheBite?: boolean;
+  /** For `inspect` roles: the whole wolf team sees the result (the Wolf Seer). */
+  sharedWithPack?: boolean;
   /** Members act together and know each other (werewolves). */
   group?: boolean;
   /** May the actor target themselves? */
@@ -69,6 +73,12 @@ export interface RoleDef {
    * and a Werewolf −6. The dealer aims a deck's total at the chosen balance.
    */
   weight: number;
+  /**
+   * Tells the village who somebody is. Hard facts compound when players compare
+   * them, which points alone don't capture, so a pool deal also caps how many it
+   * uses (see maxInfoRoles).
+   */
+  info?: boolean;
   /** One-line description shown on the role-reveal screen. */
   blurb: string;
   /** Emoji used as the role's avatar in the UI. */
@@ -93,7 +103,7 @@ export interface RoleDef {
   sparedOnFirstVote?: boolean;
   /** Bitten by the wolves, this player turns into a Werewolf instead of dying (the Cursed). */
   turnsWhenBitten?: boolean;
-  /** Becomes this role once nobody alive holds it (the Apprentice Seer takes over as Seer). */
+  /** Becomes this role once nobody alive holds it (the Apprentice Seer takes over as Seer, the Wolf Seer as Werewolf). */
   succeeds?: string;
   /**
    * At a tie with the wolves, whether this living player could still break it
@@ -216,6 +226,8 @@ export interface InspectResult {
   targetId: PlayerId;
   /** Exact roleId, or "werewolf"/"not-werewolf" depending on config. */
   reveal: string;
+  /** Seen by the whole wolf team, not just the one who looked (the Wolf Seer). */
+  pack?: boolean;
 }
 
 /** A Detective reading: whether two players share a team. */

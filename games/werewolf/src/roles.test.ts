@@ -1365,3 +1365,101 @@ describe("Lycan", () => {
     expect(validateConfig(cfg, 5)).toContainEqual({ message: "Need at least 1 werewolf." });
   });
 });
+
+// ---------------------------------------------------------------------------
+// Bodyguard
+// ---------------------------------------------------------------------------
+describe("Bodyguard", () => {
+  /** p0 wolf attacks `attack`; p1 Bodyguard watches `ward`; `more` adds other moves. */
+  const night = (s: GameState, attack: string, ward: string, more: (s: GameState) => GameState = (x) => x) => {
+    s = reduce(s, { type: "startNight" });
+    s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: attack });
+    s = reduce(s, { type: "nightChoice", actorId: "p1", targetId: ward });
+    return reduce(more(s), { type: "endNight" });
+  };
+  const table = (third: string) => gameWith(["werewolf", "bodyguard", third, "villager", "villager", "villager", "villager"]);
+
+  it("dies in place of whoever they watch — to the town, an ordinary kill", () => {
+    const s = night(table("villager"), "p2", "p2");
+    expect(alive(s, "p2")).toBe(true);
+    expect(alive(s, "p1")).toBe(false);
+    expect(s.announcement!.events).toEqual([{ t: "killed", playerId: "p1" }]);
+  });
+
+  it("announces the save too when the setup does", () => {
+    const base = table("villager");
+    const s = night({ ...base, config: { ...base.config, nightSummary: "detailed" } }, "p2", "p2");
+    expect(s.announcement!.events).toEqual([{ t: "saved", playerId: "p2" }, { t: "killed", playerId: "p1" }]);
+  });
+
+  it("does nothing if the wolves go elsewhere, and dies like anyone when they come for them", () => {
+    const elsewhere = night(table("villager"), "p3", "p2");
+    expect([alive(elsewhere, "p1"), alive(elsewhere, "p3")]).toEqual([true, false]);
+    expect(alive(night(table("villager"), "p1", "p2"), "p1")).toBe(false);
+  });
+
+  it("lives if a Doctor covers the same player, or covers them", () => {
+    for (const patient of ["p3", "p1"]) {
+      const s = night(table("doctor"), "p3", "p3", (x) => reduce(x, { type: "nightChoice", actorId: "p2", targetId: patient }));
+      expect([alive(s, "p1"), alive(s, "p3")]).toEqual([true, true]);
+    }
+  });
+
+  it("keeps a Cursed neighbor from turning", () => {
+    const s = night(table("cursed"), "p2", "p2");
+    expect(s.players[2].roleId).toBe("cursed");
+    expect(alive(s, "p1")).toBe(false);
+  });
+
+  it("can't stop the Witch's poison", () => {
+    const s = night(table("witch"), "p3", "p3", (x) => reduce(x, { type: "witchAction", actorId: "p2", heal: false, poisonTargetId: "p3" }));
+    expect([alive(s, "p1"), alive(s, "p3")]).toEqual([false, false]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Wolf Seer
+// ---------------------------------------------------------------------------
+describe("Wolf Seer", () => {
+  const sniff = (s: GameState) => reduce(reduce(s, { type: "startNight" }), { type: "nightChoice", actorId: "p1", targetId: "p2" });
+
+  it("learns an exact role, shared with the wolf team and nobody else", () => {
+    const s = sniff(gameWith(["werewolf", "wolfSeer", "doctor", "henchman", "villager", "villager", "villager", "villager"]));
+    expect(projectView(s, "p1").myInspects).toMatchObject([{ targetId: "p2", reveal: "doctor" }]);
+    expect(projectView(s, "p1").packInspects).toEqual([]);
+    for (const mate of ["p0", "p3"]) expect(projectView(s, mate).packInspects).toMatchObject([{ targetId: "p2", reveal: "doctor" }]);
+    for (const other of ["p2", "p4"]) expect(projectView(s, other).packInspects).toEqual([]);
+  });
+
+  it("never sniffs the pack, and doesn't share with a Drunk who dreams of one", () => {
+    let s = gameWith(["werewolf", "wolfSeer", "doctor", "drunk", "villager", "villager", "villager"]);
+    s = sniff({ ...s, drunkDisguise: { p3: "werewolf" }, drunkPack: { p3: ["p1"] } });
+    expect(validNightTargets(s, "p1").map((p) => p.id)).not.toContain("p0");
+    expect(projectView(s, "p3").packInspects).toEqual([]);
+  });
+
+  it("a former Seer's visions stay their own after joining the pack", () => {
+    let s = gameWith(["werewolf", "seer", "villager", "villager", "villager"]);
+    s = sniff(s);
+    s = { ...s, players: s.players.map((p) => (p.id === "p1" ? { ...p, roleId: "werewolf" } : p)) };
+    expect(projectView(s, "p0").packInspects).toEqual([]);
+  });
+
+  it("spiked, never 'finds' a wolf the pack doesn't know", () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = sniff({ ...gameWith(["werewolf", "wolfSeer", "villager", "villager", "villager", "villager"]), seed, drugged: ["p1"] });
+      expect(s.inspects.at(-1)!.reveal).not.toBe("werewolf");
+    }
+  });
+
+  it("takes up the hunt when the last Werewolf is gone", () => {
+    let s: GameState = { ...gameWith(["werewolf", "wolfSeer", "villager", "villager", "villager", "villager"]), phase: "dayDiscussion", round: 1 };
+    s = reduce(s, { type: "startVote" });
+    s = reduce(voteAll(s, (v) => (v === "p0" ? "p1" : "p0")), { type: "resolveVote" });
+    expect(s.announcement!.winner).toBeNull();
+    expect(s.players[1].roleId).toBe("werewolf");
+    expect(projectView(s, "p1").myNotice).toEqual({ roleId: "werewolf", promoted: true });
+    s = reduce(s, { type: "proceed" });
+    expect(projectView(s, "p1").nightPrompt).toMatchObject({ kind: "kill" });
+  });
+});
