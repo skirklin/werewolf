@@ -211,6 +211,7 @@ export type Action =
   | { type: "raiseAction"; actorId: PlayerId; targetId: PlayerId | null }
   | { type: "nightAck"; actorId: PlayerId }
   | { type: "nightIdle"; actorId: PlayerId; targetId: PlayerId }
+  | { type: "haunt"; actorId: PlayerId; targetId: PlayerId }
   | { type: "endNight" }
   | { type: "startVote" }
   | { type: "castVote"; voterId: PlayerId; targetId: PlayerId | null }
@@ -262,6 +263,8 @@ export function reduce(state: GameState, action: Action): GameState {
       return nightAck(state, action.actorId);
     case "nightIdle":
       return nightIdle(state, action.actorId, action.targetId);
+    case "haunt":
+      return haunt(state, action.actorId, action.targetId);
     case "endNight":
       return endNight(state);
     case "startVote":
@@ -403,6 +406,7 @@ function beginNight(state: GameState): GameState {
     if (!roleId) continue;
     const ability = getRole(roleId).night;
     if (!ability || !awake(p, ability)) continue;
+    if (p.alive && p.id === state.haunted) continue; // no turn tonight: they tap the decoy
     // Peaceful first night: no killing at all, so the wolves and the Witch sleep.
     if ((ability.kind === "kill" || ability.kind === "witch") && round === 1 && state.config.peacefulFirstNight) continue;
     // A spent one-time power sleeps through; so does one with nothing to work on.
@@ -512,6 +516,38 @@ function nightIdle(state: GameState, actorId: PlayerId, targetId: PlayerId): Gam
   assert(targetId !== actorId && playerById(state, targetId)?.alive, "Pick another living player.");
   if (state.night.idleDone.includes(actorId)) return state;
   return { ...state, night: { ...state.night, idleDone: [...state.night.idleDone, actorId] } };
+}
+
+/** How many of the dead must agree before a haunting takes. */
+export const HAUNT_QUORUM = 2;
+
+/** Whether the dead get a vote tonight: the house rule is on and there are enough of them to agree. */
+export function canHaunt(state: GameState): boolean {
+  return !!state.config.haunting && state.players.filter((p) => !p.alive).length >= HAUNT_QUORUM;
+}
+
+/** Who the dead may haunt: anyone living but last night's pick, unless that leaves nobody. */
+export function hauntTargets(state: GameState): Player[] {
+  const fresh = living(state).filter((p) => p.id !== state.haunted);
+  return fresh.length ? fresh : living(state);
+}
+
+/** A dead player votes for who to haunt. They may change their mind until dawn. */
+function haunt(state: GameState, actorId: PlayerId, targetId: PlayerId): GameState {
+  assert(state.phase === "night" && state.night, "It isn't night.");
+  const actor = playerById(state, actorId);
+  assert(actor && !actor.alive, "Only the dead can haunt.");
+  assert(canHaunt(state), "The dead can't haunt anyone tonight.");
+  assert(hauntTargets(state).some((p) => p.id === targetId), "You can't haunt them tonight.");
+  return { ...state, night: { ...state.night, haunts: { ...state.night.haunts, [actorId]: targetId } } };
+}
+
+/** Who the dead settled on: the clear favorite, with enough votes. A tie haunts nobody. */
+function hauntedBy(haunts: Record<PlayerId, PlayerId>): PlayerId | null {
+  const tally = new Map<PlayerId, number>();
+  for (const id of Object.values(haunts)) tally.set(id, (tally.get(id) ?? 0) + 1);
+  const [first, second] = [...tally.entries()].sort((a, b) => b[1] - a[1]);
+  return first && first[1] >= HAUNT_QUORUM && first[1] !== second?.[1] ? first[0] : null;
 }
 
 /** Hold an optional one-time power for another night (it isn't spent). */
@@ -857,9 +893,12 @@ function endNight(state: GameState): GameState {
   // Last of all, so a Witness's word holds for everything that happened tonight.
   witnessClears(state, players, events, log, state.round);
 
+  // Someone who died in the night is past haunting.
+  const haunted = hauntedBy(state.night.haunts ?? {});
   const next: GameState = {
     ...state,
     ...roleState,
+    haunted: players.find((p) => p.id === haunted)?.alive ? haunted : null,
     players,
     drugged: targetsOf("block"), // the Poisoner's pick loses their power tomorrow night
     silenced: targetsOf("silence"), // the Gossip's mark: no talking or voting tomorrow
@@ -891,6 +930,7 @@ function dawnNotices(
     if (infected.includes(p.id)) n.infected = true;
     if (promoted.includes(p.id)) n.promoted = true;
     if (was && !was.alive) n.raised = true;
+    if (after.haunted === p.id) n.haunted = true;
     const pack = (s: GameState) => packmatesOf(s, p.id).join();
     if (!n.roleId && pack(before) !== pack(after)) n.packChanged = true;
     if (Object.keys(n).length) notices[p.id] = n;

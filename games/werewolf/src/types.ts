@@ -196,6 +196,8 @@ export interface GameConfig {
    * just talk out loud. Off by default; absent (an older game) means on.
    */
   chat?: boolean;
+  /** The dead vote each night on a living player to haunt (see GameState.haunted). Absent means off. */
+  haunting?: boolean;
 }
 
 /** One night-action slot: a role acting on a given night. */
@@ -242,6 +244,8 @@ export interface NightState {
    * all of it, so a phone being busy never marks its owner as a power role.
    */
   idleDone: PlayerId[];
+  /** Dead voter -> the living player they want haunted. Changeable until dawn; the night never waits for it. */
+  haunts?: Record<PlayerId, PlayerId>;
 }
 
 /** One public thing that happened, as read out on an announcement. */
@@ -288,6 +292,8 @@ export interface Notice {
   packChanged?: boolean;
   /** You've taken over a role whose last holder is gone (Apprentice Seer → Seer). */
   promoted?: boolean;
+  /** The dead haunted you: you can't use a night power tonight. */
+  haunted?: boolean;
 }
 
 /** How each voter voted in one day's ballot (null = abstained). Public. */
@@ -351,6 +357,12 @@ export interface GameState {
    * never find out.
    */
   drugged: PlayerId[];
+  /**
+   * Who the dead agreed to haunt last night. Told so at dawn, they get no turn
+   * tonight, whatever their power (so nothing is spent or faked, unlike the
+   * Poisoner's pick), and can't be haunted again until the night after.
+   */
+  haunted?: PlayerId | null;
   /**
    * Per-player: their one-time power is spent (the Medium's raise, the
    * Troublemaker's swap, the Infector's bite, the Prince's reprieve). Travels

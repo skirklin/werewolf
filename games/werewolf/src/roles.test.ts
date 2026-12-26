@@ -1383,6 +1383,74 @@ describe("Ghost", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Haunting (house rule)
+// ---------------------------------------------------------------------------
+describe("the dead can haunt", () => {
+  /** Night with these players already dead. */
+  const night = (dead: string[], haunting = true): GameState => {
+    const g = gameWith(["werewolf", "seer", "villager", "villager", "villager", "villager", "villager", "villager"]);
+    const players = g.players.map((p) => ({ ...p, alive: !dead.includes(p.id) }));
+    return reduce({ ...g, players, config: { ...g.config, haunting } }, { type: "startNight" });
+  };
+  const haunt = (s: GameState, actorId: string, targetId: string) => reduce(s, { type: "haunt", actorId, targetId });
+  const nextNight = (s: GameState) => settleVote(voteAll(reduce(settleNight(s), { type: "startVote" }), () => null));
+
+  it("takes away the player's turn the following night, tells only them, and then wears off", () => {
+    let s = haunt(haunt(night(["p2", "p3"]), "p2", "p1"), "p3", "p1");
+    expect(projectView(s, "p1").nightPrompt).not.toBeNull(); // not tonight
+    const day = settleNight(s);
+    expect(projectView(day, "p1")).toMatchObject({ haunted: true, myNotice: { haunted: true } });
+    for (const id of ["p0", "p4"]) expect(projectView(day, id)).toMatchObject({ haunted: false, myNotice: null });
+    s = nextNight(s);
+    expect(projectView(s, "p1")).toMatchObject({ haunted: true, nightPrompt: null });
+    expect(projectView(s, "p1").idlePrompt).not.toBeNull();
+    // Not the same player twice running.
+    expect(projectView(s, "p2").haunt!.targetIds).toEqual(["p0", "p4", "p5", "p6", "p7"]);
+    expect(() => haunt(s, "p2", "p1")).toThrow("You can't haunt them tonight.");
+    s = nextNight(s);
+    expect(projectView(s, "p1").nightPrompt).not.toBeNull();
+  });
+
+  it("can stop a lone wolf hunting, without wedging the night", () => {
+    let s = nextNight(haunt(haunt(night(["p2", "p3"]), "p2", "p0"), "p3", "p0"));
+    for (const id of ["p0", "p4", "p5", "p6", "p7"]) s = reduce(s, { type: "nightIdle", actorId: id, targetId: "p1" });
+    s = reduce(s, { type: "nightChoice", actorId: "p1", targetId: "p0" });
+    s = reduce(s, { type: "nightAck", actorId: "p1" });
+    expect(nightReadyToEnd(s)).toBe(true); // nor does it wait for the dead's votes
+    expect(living(settleNight(s))).toHaveLength(6);
+  });
+
+  it("needs two to agree, and a tie haunts nobody", () => {
+    expect(settleNight(haunt(night(["p2", "p3"]), "p2", "p1")).haunted).toBeNull();
+    let s = night(["p2", "p3", "p4", "p5"]);
+    s = haunt(haunt(haunt(haunt(s, "p2", "p0"), "p3", "p0"), "p4", "p1"), "p5", "p1");
+    expect(settleNight(s).haunted).toBeNull();
+    expect(settleNight(haunt(s, "p3", "p1")).haunted).toBe("p1"); // a changed mind settles it
+  });
+
+  it("comes to nothing if the player dies that night", () => {
+    let s = haunt(haunt(night(["p2", "p3"]), "p2", "p1"), "p3", "p1");
+    s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p1" });
+    expect(settleNight(s).haunted).toBeNull();
+  });
+
+  it("is for the dead alone, two of them at least, and only with the rule on", () => {
+    const s = night(["p2", "p3"]);
+    expect(turnKey(projectView(s, "p2"))).toBe("night 1");
+    const voted = haunt(s, "p2", "p1");
+    expect(turnKey(projectView(voted, "p2"))).toBeNull();
+    expect(projectView(voted, "p3").haunt!.votes).toEqual({ p2: "p1" });
+    expect(projectView(voted, "p4").haunt).toBeNull();
+    expect(() => haunt(s, "p4", "p1")).toThrow("Only the dead can haunt.");
+    expect(() => haunt(s, "p2", "p3")).toThrow("You can't haunt them tonight.");
+    for (const off of [night(["p2"]), night(["p2", "p3"], false)]) {
+      expect(projectView(off, "p2").haunt).toBeNull();
+      expect(() => haunt(off, "p2", "p1")).toThrow("The dead can't haunt anyone tonight.");
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Lycan
 // ---------------------------------------------------------------------------
 describe("Lycan", () => {

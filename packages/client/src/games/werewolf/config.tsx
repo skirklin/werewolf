@@ -342,6 +342,13 @@ function SharedToggles({
         onChange={(on) => onChange({ ...config, revealRoleOnDeath: on })}
       />
       <Rule
+        icon="👻"
+        label="The dead can haunt"
+        help="Once two players are out, the dead vote each night on someone to haunt. If at least two agree, that player can't use a night power the following night. They're told in the morning."
+        checked={!!config.haunting}
+        onChange={(on) => onChange({ ...config, haunting: on })}
+      />
+      <Rule
         icon="📢"
         label="Announce saves"
         help={'Tilts the game toward the villagers: a protected kill is announced, instead of a vague "quiet night".'}

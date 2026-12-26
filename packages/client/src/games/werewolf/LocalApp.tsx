@@ -11,7 +11,7 @@ import { useLocalGame } from "./local.js";
 import { RoleConfigEditor } from "./config.js";
 import { WhatsNew } from "./WhatsNew.js";
 import { RoleCard, LogFeed, RolesInPlay, StorySoFar, BallotLines, useTimeTheme, timeLabel, nameOf } from "./ui.js";
-import { TargetGrid, NightAction, NightResult, ColdShoulderNote, GameOver, PlayerList, AnnouncementScreen, MorningNews, NoticeCard } from "./phases.js";
+import { TargetGrid, NightAction, NightResult, HauntPanel, ColdShoulderNote, GameOver, PlayerList, AnnouncementScreen, MorningNews, NoticeCard } from "./phases.js";
 
 export function LocalApp({ onExit }: { onExit: () => void }) {
   const game = useLocalGame();
@@ -199,10 +199,17 @@ function LocalPlay({
     case "nightPass":
       // A Seer or Detective reads their result before passing the phone on.
       if (view.nightAwaitingAck) return <div className="app"><NightResult view={view} send={game.act} /></div>;
+      if (view.haunt)
+        return (
+          <div className="app">
+            <HauntPanel view={view} send={game.act} />
+            <button className="ghost full" onClick={game.passNight}>Haunt nobody</button>
+          </div>
+        );
       return (
         <div className="app">
           <div className="spacer" />
-          <div className="phase-banner"><div className="big">😴</div><h2>Nothing to do</h2><p className="muted">{view.you.alive ? "The night passes quietly for you." : "You rest in peace."}</p></div>
+          <div className="phase-banner"><div className="big">😴</div><h2>Nothing to do</h2><p className="muted">{view.haunted ? "👻 The dead are haunting you: no night power tonight." : view.you.alive ? "The night passes quietly for you." : "You rest in peace."}</p></div>
           <div className="spacer" />
           <button className="primary full lg" onClick={game.passNight}>Tap to pass the phone</button>
         </div>

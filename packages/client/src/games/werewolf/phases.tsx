@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ROLES, MAX_CHAT_TEXT, wonGame, type PlayerView, type WerewolfAction, type PublicPlayer } from "@party/werewolf";
-import { PlayerChip, roleEmoji, RolesInPlay, TownNews, nameOf, hostName, packNames, silencedToday } from "./ui.js";
+import { BallotLines, PlayerChip, roleEmoji, RolesInPlay, TownNews, nameOf, hostName, packNames, silencedToday } from "./ui.js";
 
 export type Send = (msg: WerewolfAction) => void;
 
@@ -239,6 +239,34 @@ function DetectPanel({
   );
 }
 
+/**
+ * The dead's vote on who to haunt. They see each other's votes and can change
+ * theirs, since they need to agree. Nobody living ever sees this.
+ */
+export function HauntPanel({ view, send }: { view: PlayerView; send: Send }) {
+  const { targetIds, votes } = view.haunt!;
+  const mine = votes[view.you.id] ?? null;
+  const [picked, setPicked] = useState<string | null>(mine);
+  return (
+    <div className="card tight stack">
+      <b>👻 Haunt the living</b>
+      <p className="muted small" style={{ margin: 0 }}>
+        If at least two of the dead agree, that player can't use a night power tomorrow night. A tie haunts nobody, and you can't pick the same person two nights running.
+      </p>
+      <TargetGrid view={view} ids={targetIds} selected={picked} onPick={setPicked} />
+      <button className="primary full lg" disabled={!picked || picked === mine} onClick={() => picked && send({ type: "haunt", targetId: picked })}>
+        {!picked ? "Pick someone" : picked === mine ? `You voted to haunt ${nameOf(view.players, picked)}` : `Haunt ${nameOf(view.players, picked)}`}
+      </button>
+      {Object.keys(votes).length > 0 && (
+        <>
+          <b className="small">The dead so far</b>
+          <BallotLines votes={votes} name={(id) => nameOf(view.players, id)} />
+        </>
+      )}
+    </div>
+  );
+}
+
 /** The Medium's night action: raise a dead player, or hold the power. */
 function RaisePanel({
   view,
@@ -367,6 +395,7 @@ export function IdleNight({ view, send }: { view: PlayerView; send: Send }) {
         <div className="big">🌙</div>
         <h2>The village sleeps</h2>
         <p className="muted">Who do you suspect most? It's just for you and changes nothing, but every phone stays busy at night.</p>
+        {view.haunted && <p className="small">👻 The dead are haunting you: no night power tonight.</p>}
       </div>
       <TargetGrid view={view} ids={view.idlePrompt!.targetIds} selected={picked} onPick={setPicked} />
       <button className="primary full lg" disabled={!picked} onClick={() => picked && send({ type: "nightIdle", targetId: picked })}>
@@ -550,6 +579,7 @@ export function NoticeCard({ view, always = false }: { view: PlayerView; always?
           </div>
         )
       )}
+      {n.haunted && <div>👻 The dead are haunting you. If you have a night power, you can't use it tonight.</div>}
       {n.packChanged && !n.infected && <div>🐺 Your pack changed in the night.</div>}
       {pack.length > 0 && (n.infected || n.packChanged || role) && (
         <div className="small">🐺 Your pack: <b>{pack.join(", ")}</b></div>

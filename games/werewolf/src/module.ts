@@ -116,6 +116,8 @@ export function toEngineAction(actorId: string, msg: WerewolfAction, isHost: boo
       return { type: "nightAck", actorId };
     case "nightIdle":
       return { type: "nightIdle", actorId, targetId: msg.targetId };
+    case "haunt":
+      return { type: "haunt", actorId, targetId: msg.targetId };
     case "endNight":
       hostOnly();
       return { type: "endNight" };

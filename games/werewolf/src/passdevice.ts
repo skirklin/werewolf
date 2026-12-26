@@ -1,5 +1,5 @@
 import type { GameState, Player } from "./types.js";
-import { currentVoter } from "./engine.js";
+import { canHaunt, currentVoter } from "./engine.js";
 import { getRole } from "./roles.js";
 import { possibleRoles } from "./setup.js";
 
@@ -7,7 +7,7 @@ import { possibleRoles } from "./setup.js";
  * Pass-the-device seat sequencing (pure). Every living player is prompted each
  * night — actors act, everyone else just passes — so onlookers can't tell who
  * holds a role. If a role that works from the grave (the Ghost) could be in the
- * game, the dead are prompted too, whoever they were, for the same reason. Kept here (not in the React client) so it can be tested.
+ * game, the dead are prompted too, whoever they were, for the same reason. They are too once they can haunt someone. Kept here (not in the React client) so it can be tested.
  */
 export type Turn =
   | { kind: "night"; seatId: string; roleId: string }
@@ -19,7 +19,7 @@ export const nightAckKey = (round: number, id: string) => `${round}:${id}`;
 
 /** Everyone who gets the phone tonight, in seat order. */
 export function nightSeats(state: GameState): Player[] {
-  const deadToo = possibleRoles(state.config, state.players.length).some((id) => getRole(id).night?.whenDead);
+  const deadToo = canHaunt(state) || possibleRoles(state.config, state.players.length).some((id) => getRole(id).night?.whenDead);
   return state.players.filter((p) => p.alive || deadToo);
 }
 
