@@ -196,7 +196,7 @@ export class Arena {
             const client = clients.find((c) => c.view?.you.id === turn);
             const me = client && (await current(client));
             if (!client || !me) {
-              host.send({ type: "skipVoter" }); // nobody to ask; don't stall the day
+              host.send({ type: "skipVoter", voterId: turn }); // nobody to ask; don't stall the day
             } else {
               const seat = clients.indexOf(client);
               await client.soft((v) => v.voteTurn === turn, 2000);

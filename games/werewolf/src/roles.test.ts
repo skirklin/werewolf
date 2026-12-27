@@ -125,6 +125,21 @@ describe("Cursed", () => {
     expect(projectView(s, "p2").myNotice).toBeNull();
   });
 
+  it("doesn't turn if a dying Hunter's shot kills them the same night", () => {
+    let s: GameState = {
+      ...gameWith(["werewolf", "cursed", "hunter", "witch", "villager", "villager"]),
+      witchPotions: { p3: { heal: true, poison: true } },
+    };
+    s = reduce(s, { type: "startNight" });
+    s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p1" });
+    s = reduce(s, { type: "nightChoice", actorId: "p2", targetId: "p1" });
+    s = reduce(s, { type: "witchAction", actorId: "p3", heal: false, poisonTargetId: "p2" });
+    s = reduce(s, { type: "endNight" });
+    expect(alive(s, "p1")).toBe(false);
+    expect(s.players[1].roleId).toBe("cursed");
+    expect(wonGame(s.players[1], "werewolf", null)).toBe(false);
+  });
+
   it("stays on the village's side if the bite is blocked, and dies like anyone to the vote", () => {
     let s = gameWith(["werewolf", "cursed", "doctor", "villager", "villager", "villager"]);
     s = reduce(s, { type: "startNight" });
@@ -591,6 +606,22 @@ describe("Village Drunk (mimics any role)", () => {
     s = reduce(s, { type: "endNight" });
     expect(alive(s, "p3")).toBe(true);
     expect(alive(s, "p4")).toBe(false);
+  });
+
+  it("a Drunk Werewolf can still act when only its imagined pack is left, so the night can end", () => {
+    let s: GameState = {
+      ...gameWith(["drunk", "werewolf", "villager"]),
+      drunkDisguise: { p0: "werewolf" },
+      drunkPack: { p0: ["p1", "p2"] },
+    };
+    s = reduce(s, { type: "startNight" });
+    expect(projectView(s, "p0").nightPrompt!.targetIds).toEqual(["p1", "p2"]);
+    s = reduce(s, { type: "nightChoice", actorId: "p0", targetId: "p1" });
+    s = reduce(s, { type: "nightChoice", actorId: "p1", targetId: "p2" });
+    s = reduce(s, { type: "nightIdle", actorId: "p2", targetId: "p0" });
+    expect(nightReadyToEnd(s)).toBe(true);
+    s = reduce(s, { type: "endNight" });
+    expect(alive(s, "p1")).toBe(true); // the Drunk's bite still does nothing
   });
 
   it("deals a Drunk Werewolf an imagined pack of one or more, no bigger than the table's biggest real one", () => {

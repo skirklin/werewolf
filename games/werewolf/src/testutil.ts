@@ -9,7 +9,7 @@ import { reduce, currentVoter } from "./engine.js";
 /** Cast this ballot in voting order; anyone not in it abstains when their turn comes. */
 export function castVotes(s: GameState, ballot: Record<PlayerId, PlayerId | null>): GameState {
   for (let v = currentVoter(s); v; v = currentVoter(s))
-    s = v in ballot ? reduce(s, { type: "castVote", voterId: v, targetId: ballot[v] }) : reduce(s, { type: "skipVoter" });
+    s = v in ballot ? reduce(s, { type: "castVote", voterId: v, targetId: ballot[v] }) : reduce(s, { type: "skipVoter", voterId: v });
   return s;
 }
 

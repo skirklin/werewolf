@@ -137,7 +137,7 @@ function HostRecovery({ view, send }: { view: PlayerView; send: Send }) {
               msg: { type: "startVote" },
             }
           : view.phase === "dayVote" && view.voteTurn
-            ? { label: `Skip ${nameOf(view.players, view.voteTurn)}'s vote`, hint: "counts as an abstain", msg: { type: "skipVoter" } }
+            ? { label: `Skip ${nameOf(view.players, view.voteTurn)}'s vote`, hint: "counts as an abstain", msg: { type: "skipVoter", voterId: view.voteTurn } }
             : view.phase === "announce" && view.leaderId !== view.you.id
               ? { label: "Move everyone on", hint: `if ${nameOf(view.players, view.leaderId ?? "")} has wandered off`, msg: { type: "proceed" } }
               : null;

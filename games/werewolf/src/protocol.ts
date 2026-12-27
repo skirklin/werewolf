@@ -23,7 +23,7 @@ export type WerewolfAction =
   | { type: "endNight" }
   | { type: "startVote" }
   | { type: "castVote"; targetId: PlayerId | null }
-  | { type: "skipVoter" }
+  | { type: "skipVoter"; voterId: PlayerId }
   | { type: "resolveVote" }
   /** Host: move the table on from an announcement (dawn, or a vote's result). */
   | { type: "proceed" }
