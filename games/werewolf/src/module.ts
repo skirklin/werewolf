@@ -126,7 +126,7 @@ export function toEngineAction(actorId: string, msg: WerewolfAction, isHost: boo
       return { type: "castVote", voterId: actorId, targetId: msg.targetId ?? null };
     case "skipVoter":
       hostOnly(); // recovery when the voter whose turn it is has gone quiet
-      return { type: "skipVoter" };
+      return { type: "skipVoter", voterId: msg.voterId };
     case "resolveVote":
       hostOnly();
       return { type: "resolveVote" };

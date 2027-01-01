@@ -281,11 +281,24 @@ describe("sequential votes", () => {
 
   it("the host can skip a voter who has wandered off (counts as an abstain)", () => {
     let s = toDay(gameWith(["werewolf", "villager", "villager", "villager", "villager", "villager"]));
-    expect(() => act(s, "p1", { type: "skipVoter" })).toThrow(/host/i);
     const [first, second] = s.voteOrder;
-    s = act(s, "p0", { type: "skipVoter" });
+    expect(() => act(s, "p1", { type: "skipVoter", voterId: first })).toThrow(/host/i);
+    s = act(s, "p0", { type: "skipVoter", voterId: first });
     expect(s.votes).toEqual({ [first]: null });
     expect(projectView(s, "p2").voteTurn).toBe(second);
+  });
+
+  it("a skip that arrives late, or twice, never costs the next voter their vote", () => {
+    let s = toDay(gameWith(["werewolf", "villager", "villager", "villager", "villager", "villager"]));
+    const [first, second, third] = s.voteOrder;
+    // The voter votes just as the host taps "skip".
+    s = act(s, first, { type: "castVote", targetId: third });
+    expect(() => act(s, "p0", { type: "skipVoter", voterId: first })).toThrow(/nobody was skipped/i);
+    // A double tap skips only the player it named.
+    s = act(s, "p0", { type: "skipVoter", voterId: second });
+    expect(() => act(s, "p0", { type: "skipVoter", voterId: second })).toThrow(/nobody was skipped/i);
+    expect(s.votes).toEqual({ [first]: third, [second]: null });
+    expect(projectView(s, "p2").voteTurn).toBe(third);
   });
 });
 

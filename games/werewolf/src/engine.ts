@@ -189,13 +189,18 @@ export function validNightTargets(state: GameState, actorId: PlayerId): Player[]
   const dug = ability.targetsDead && ability.kind === "inspect"
     ? new Set(state.inspects.filter((r) => r.seerId === actorId).map((r) => r.targetId))
     : null;
-  const targets = candidates.filter((t) => {
+  let targets = candidates.filter((t) => {
     if (t.id === actorId && !ability.canTargetSelf) return false;
-    if (dug?.has(t.id)) return false;
-    // The wolf team never targets its own: no eating or infecting the pack.
-    if (onWolfTeam(roleId) && packmatesOf(state, actorId).includes(t.id)) return false;
-    return true;
+    return !dug?.has(t.id);
   });
+  // The wolf team never targets its own: no eating or infecting the pack. Only
+  // a Drunk's imagined pack can be everyone else still alive (a real one would
+  // have won); then they may pick anyone, or the night would wait on them forever.
+  if (onWolfTeam(roleId)) {
+    const pack = packmatesOf(state, actorId);
+    const prey = targets.filter((t) => !pack.includes(t.id));
+    if (prey.length || !state.drunkPack[actorId]) targets = prey;
+  }
   // No picking the same player two nights running (the Doctor's patient, the
   // Gossip's mark) — unless that would leave nobody at all, which would wedge
   // the night.
@@ -225,7 +230,7 @@ export type Action =
   | { type: "endNight" }
   | { type: "startVote" }
   | { type: "castVote"; voterId: PlayerId; targetId: PlayerId | null }
-  | { type: "skipVoter" }
+  | { type: "skipVoter"; voterId: PlayerId }
   | { type: "resolveVote" }
   | { type: "proceed" }
   | { type: "playAgain" }
@@ -280,7 +285,7 @@ export function reduce(state: GameState, action: Action): GameState {
     case "castVote":
       return castVote(state, action.voterId, action.targetId);
     case "skipVoter":
-      return skipVoter(state);
+      return skipVoter(state, action.voterId);
     case "resolveVote":
       return resolveVote(state);
     case "proceed":
@@ -906,7 +911,8 @@ function endNight(state: GameState): GameState {
   const infected: PlayerId[] = [];
   players = applyConverts(players, used, roleState.drunkDisguise, liveSteps, infected, events, log, state.round);
   for (const id of infected) delete roleState.drunkPack[id]; // bitten for real: meets the real pack
-  if (turned) {
+  // A dying Hunter's shot may have got the Cursed first: the dead don't turn.
+  if (turned && players.find((p) => p.id === turned)?.alive) {
     players = players.map((p) => (p.id === turned ? { ...p, roleId: "werewolf" } : p));
     infected.push(turned);
   }
@@ -1142,11 +1148,16 @@ function castVote(state: GameState, voterId: PlayerId, targetId: PlayerId | null
   return { ...state, votes: { ...state.votes, [voterId]: targetId } };
 }
 
-/** Host recovery: the voter whose turn it is has wandered off — record an abstain. */
-function skipVoter(state: GameState): GameState {
+/**
+ * Host recovery: the voter whose turn it is has wandered off — record an
+ * abstain. The host names who they mean, so a skip that crosses with that
+ * player's vote (or a double tap) can't cost the next voter theirs.
+ */
+function skipVoter(state: GameState, voterId: PlayerId): GameState {
   assert(state.phase === "dayVote", "The town isn't voting right now.");
   const turn = currentVoter(state);
   assert(turn, "Everyone has voted.");
+  assert(turn === voterId, "It isn't their turn to vote any more, so nobody was skipped.");
   return { ...state, votes: { ...state.votes, [turn]: null } };
 }
 
