@@ -149,6 +149,19 @@ describe("websocket transport", () => {
     s.close();
   });
 
+  it("drops a socket that sends an oversized message, and keeps serving everyone else", async () => {
+    const other = new TestSocket(url);
+    await other.ready;
+    const big = new WebSocket(url);
+    await new Promise((res) => big.on("open", res));
+    const closed = new Promise<number>((res) => big.on("close", res));
+    big.send("x".repeat(64 * 1024));
+    expect(await closed).toBe(1009); // "message too big"
+    other.send({ type: "createRoom", game: "werewolf", name: "Ann" });
+    expect((await other.waitFor("joined")).code).toMatch(/^[A-Z]{4}$/);
+    other.close();
+  });
+
   it("surfaces an error for an unknown room code", async () => {
     const s = new TestSocket(url);
     await s.ready;

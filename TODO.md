@@ -10,6 +10,5 @@
   2. a multi-device spec driving ~4 browser contexts through a full game.
 
 ## Roles / mechanics
-- Growing the role registry beyond the classic core (see `roles.ts`). Candidates
-  from Wolfsville and friends: Hunter, Witch, Cupid/Lovers, Bodyguard, Minion,
-  Sorcerer, Tanner/Jester, Drunk, Mason, Prince, etc.
+- Roles not built yet (see `roles.ts` for the ones that are). Candidates from
+  Wolfsville and friends: Cupid/Lovers, Sorcerer, Mason.

@@ -57,9 +57,10 @@ the first game and room for more.
 
 ## Roles
 
-Villager, Werewolf, Seer, Doctor to start. The role registry
-(`games/werewolf/src/roles.ts`) is designed so adding a role that reuses an
-existing night action (kill / protect / inspect) is data-only.
+The classics (Villager, Werewolf, Seer, Doctor, Hunter, Witch) and a couple of
+dozen more. They all live in the role registry (`games/werewolf/src/roles.ts`),
+where adding a role that reuses an existing night action or flag is data-only;
+a new mechanic is resolved in `endNight` (`engine.ts`).
 
 ## Role selection
 
@@ -67,9 +68,11 @@ Two ways to pick who's what, both fair:
 
 - **Role pool** *(default)* — list the roles you're willing to include (the pool
   can hold more roles than players). Each special is dealt at most once, or
-  twice if the host allows two of the same role. Each extra role that tells
-  the village who somebody is costs more, so stacked games are rarer (solo roles work the same way). The werewolf count comes from a team-ratio
-  (Light / Standard / Heavy) so it always scales with the table.
+  twice if the host allows two of the same role. Each extra role that
+  tells the village who somebody is costs more, so stacked games are rarer (solo
+  roles work the same way). The dealer picks the wolf count, from a range that
+  scales with the table, and the specials together, so the deck's balance points
+  land near the host's choice: favor the wolves, even, or favor the village.
 - **Exact counts** — set exactly how many of each role; villagers fill the rest.
 
 ## House rules

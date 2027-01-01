@@ -42,6 +42,8 @@ export interface AppOptions {
 
 /** Biggest game record we'll accept from a client, in bytes. */
 const MAX_RECORD_BYTES = 64 * 1024;
+/** Biggest message a device may send over its socket, in bytes. Real ones are under 2 KB. */
+const MAX_MESSAGE_BYTES = 16 * 1024;
 /** How often live rooms are saved as a backstop (a clean shutdown always saves). */
 const ROOM_SAVE_INTERVAL_MS = 30_000;
 /** Records one address may submit per hour. Generous for a household, useless for a flood. */
@@ -85,7 +87,7 @@ export async function createApp(opts: AppOptions = {}): Promise<FastifyInstance>
     roomStore?.save(manager.snapshot());
   });
 
-  await app.register(websocket);
+  await app.register(websocket, { options: { maxPayload: MAX_MESSAGE_BYTES } });
 
   // Which client build is current (see the client's vite.config.ts). Only a
   // server that ships the client has one to enforce; the arena and tests,

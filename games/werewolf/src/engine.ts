@@ -313,6 +313,7 @@ function say(state: GameState, speakerId: PlayerId, text: string): GameState {
   const speaker = playerById(state, speakerId);
   assert(speaker?.alive, "The dead don't get a say.");
   assert(!state.silenced.includes(speakerId), "You're getting the cold shoulder today — nobody's listening.");
+  assert(typeof text === "string", "Say something first."); // it came off the wire
   const clean = text.trim().slice(0, MAX_CHAT_TEXT);
   assert(clean.length > 0, "Say something first.");
   assert(state.chat.length < MAX_CHAT_MESSAGES, "This town has talked itself hoarse.");
@@ -484,8 +485,12 @@ function assertPair(state: GameState, actorId: PlayerId, aId: PlayerId, bId: Pla
   assert(valid.includes(aId) && valid.includes(bId), "Pick two other living players.");
 }
 
+/** Kinds that take more than a single pick, each with an action of its own. */
+const OWN_ACTION_KINDS: NightActionKind[] = ["witch", "swap", "detect", "raise"];
+
 function nightChoice(state: GameState, actorId: PlayerId, targetId: PlayerId): GameState {
   const step = openStep(state, actorId);
+  assert(!OWN_ACTION_KINDS.includes(step.kind), "That isn't how your power works.");
   assert(validNightTargets(state, actorId).some((t) => t.id === targetId), "You can't pick them tonight.");
   if (step.kind === "inspect") {
     const format = getRole(step.roleId).night!.reveal ?? "exactRole";
