@@ -279,6 +279,23 @@ describe("rooms", () => {
     expect(clients[0].room!.phase).toBe("playing");
   });
 
+  it("logs a view that can't be built, and still updates everyone else", () => {
+    const { room, clients } = seatPlayers(2, "counter");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const view = vi.spyOn(counter, "view").mockImplementation((state, seat) => {
+      if (seat === clients[0].playerId) throw new Error("no view for you");
+      return { count: state.count, yourTurn: false };
+    });
+    try {
+      room.handle(clients[0].playerId, { type: "startGame", config: { target: 3 } });
+      expect(clients[1].view).toEqual({ count: 0, yourTurn: false });
+      expect(log).toHaveBeenCalledWith(expect.stringContaining(room.code), expect.any(Error));
+    } finally {
+      view.mockRestore();
+      log.mockRestore();
+    }
+  });
+
   it("passes moves to the game and its refusals back to the player", () => {
     const { room, clients } = seatPlayers(2, "counter");
     expect(() => act(room, clients[0], { type: "add" })).toThrow(/hasn't started/);

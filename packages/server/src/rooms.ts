@@ -448,8 +448,10 @@ export class Room {
         client.send({ type: "room", room });
         if (!this.inLobby && this.seatIds.includes(pid))
           client.send({ type: "view", view: this.game.view(this.state, pid) });
-      } catch {
-        // Ignore a single failed send; the socket will be cleaned up on close.
+      } catch (err) {
+        // One player's failure mustn't cost the others their update. Log it: a
+        // view that can't be built looks like a frozen screen to its player.
+        console.error(`Could not update a player in room ${this.code}:`, err);
       }
     }
   }
